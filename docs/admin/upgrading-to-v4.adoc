@@ -3,8 +3,8 @@
 Version 4 replaces the core service with `core4` and changes the configuration in three places at
 once: the services' own settings, the Docker Compose layout with its env files, and the certificates
 for HTTPS and SAML.
-The v3 core keeps running alongside `core4`, because contents, answers, live feedback and room user
-aliases have not moved yet.
+The v3 core keeps running alongside `core4`, because live feedback and room user aliases have not
+moved yet.
 
 This is a one-way, data-touching upgrade.
 Read it through before starting, and take backups of every volume first.
@@ -611,7 +611,7 @@ so a second run cannot half-overwrite an installation which is already in use.
 A step which fails therefore leaves nothing behind,
 and a rerun skips the steps which succeeded and starts the failed one over.
 
-Not every content of a template has a place in v4.
+Not every content of a question series or template has a place in v4.
 Contents of the grid format, scales with an option count other than four or five and flashcards
 with a blank back are skipped, and a content's subject is dropped.
 The migration logs each skipped content with its ID as a warning, and counts the dropped subjects;

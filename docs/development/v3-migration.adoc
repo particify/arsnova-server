@@ -2,7 +2,8 @@
 
 Data from a v3 installation can be imported into core4:
 user profiles, rooms and their memberships, announcements, the Q&A with its settings, posts and
-votes, violation reports, and templates with their tags.
+votes, violation reports, question series with their contents, rounds and answers,
+and templates with their tags.
 The sources are v3's CouchDB database, the room access of the authorization service and the database
 of the Q&A service.
 
@@ -18,7 +19,7 @@ Spring AOT decides at build time which beans exist, and the migration's beans ar
 so starting an AOT build with `spring.aot.enabled=true` and the migration enabled fails instead.
 
 The migration runs in steps, in this order: users, rooms, announcements, the Q&A settings,
-the Q&A posts and votes, violation reports and templates.
+the Q&A posts and votes, violation reports, templates and question series.
 Each step runs in a single transaction,
 and it is skipped with a warning if the table it writes already contains rows,
 so a second run cannot half-overwrite an installation which is already in use.
@@ -169,6 +170,8 @@ while nobody can authenticate as it until core4 gains a login path for that prov
 
 == Contents and formats
 
+Contents of question series and of templates are mapped the same way.
+
 [cols="1,3"]
 |===
 |v3 format |v4
@@ -176,41 +179,87 @@ while nobody can authenticate as it until core4 gains a login path for that prov
 |`BINARY` |The yes and no options become `true` and `false`.
 |`CHOICE` |Unchanged.
 |`FLASHCARD` |The additional text becomes the back; a card with a blank back is skipped.
-|`GRID` |Skipped, as v4 has no such format.
+|`GRID` |Skipped with its answers, as v4 has no such format.
 |`NUMERIC` |Unchanged.
-|`PRIORITIZATION` |Unchanged.
+|`PRIORITIZATION` |v4 always distributes 100 points, so answers whose points add up to another sum
+are rescaled, rounding by the largest remainder.
 |`SCALE` |Four options become a scale without and five a scale with a neutral option;
-other option counts are skipped.
+other option counts are skipped with their answers.
 |`SHORT_ANSWER` |Unchanged, banned keywords included.
 |`SLIDE` |Unchanged.
 |`SORT` |v4 stores the options in a random order, which is derived from the content's ID,
-so every run gets the same one;
-the correct order is translated to it.
+so every copy and every run gets the same one;
+the correct order and the answers are translated to it.
 A correct order which is not a permutation of the options is replaced by their order.
-|`TEXT` |Whether the answers are published moves into the format data.
+|`TEXT` |Whether the answers are published moves into the format data;
+the read state of answers is dropped.
 |`WORDCLOUD` |Unchanged, banned keywords included.
 |===
 
 v4 has no field for a content's subject or for the additional text of formats other than flashcards,
 so both are dropped.
-Bodies longer than 2000 characters are truncated, and a format v4 would reject is migrated anyway.
+Bodies longer than 2000 characters are truncated, and a format v4 would reject is migrated anyway,
+since a content with answers cannot be corrected afterwards.
 The migration logs what it skips, drops or truncates as a warning,
-with the ID of the content or template concerned.
+with the ID of the content, answer, series or template concerned.
 Dropped subjects and additional texts are the exception: they are logged per content at debug level,
-and the template step ends with a warning counting them.
-What it adjusts or creates as a stand-in, such as a merged tag or a tombstone user,
-it logs at debug level.
+and the template and question series steps each end with a warning counting them.
+What it adjusts or creates as a stand-in, such as a name made unique, a rescaled answer or a
+tombstone user, it logs at debug level.
+
+== Question series
+
+Question series are migrated after the templates.
+Templates keep their contents in questionnaires as well, but without a room,
+so only a questionnaire with a room makes the step skip.
+
+A series becomes a questionnaire with the series' ID, and its contents keep their order.
+v3 could list one content in several series, sharing its answers between them.
+In v4 each series gets an independent copy with the rounds and answers:
+the series which comes first by ID keeps the content's ID,
+the others use `UUID.nameUUIDFromBytes("<content ID>:<series ID>")`.
+Contents which no series lists are skipped, without a log entry.
+A content copied from a template keeps that template, its license and attribution as its source.
+Only quizzes get a leaderboard, enabled unless the series had it switched off.
+
+v3 numbered the rounds of a content in its state and on each answer, text contents starting at 0.
+Each round number becomes a round, 0 counting as 1, and only the last one can still be open:
+outside the `LIVE` publishing mode it is, and in `LIVE` only the content being presented.
+That is the first content whose answering end time lies ahead,
+as the presenter may have gone back to an earlier one,
+or else the content at the publishing index if it was never started.
+A content with an end time in the past was stopped or has expired, and stays closed.
+A release index pointing at a skipped content falls back to the nearest migrated one before it.
+In the `UP_TO` and `LIVE` modes v4 always releases at least the first content,
+so without a migrated content up to the index, the first migrated content is released.
+
+Only a content with a duration keeps its answering end time, as the end of its countdown,
+and has expired once that has passed.
+v3 also gives a content without a duration an end time:
+far ahead while it is open, and the moment answering was stopped by hand.
+Neither is a countdown, so such a content is just open or closed.
+
+v3 did not prevent several answers by the same user in the same round, so only the latest is kept.
+Demo answers, which v3 generates with the nil UUID as their creator, are dropped,
+with one warning per content.
+Answers whose creator no longer exists keep that creator as a tombstone user, like templates do.
+An answer which has no creator at all gets a tombstone user of its own,
+with the ID `UUID.nameUUIDFromBytes("v3-answer-creator:<answer ID>")`.
 
 == Templates
 
 Templates are migrated after the violation reports.
 A template becomes a template with a room-less questionnaire of the same ID holding its contents.
+Only a quiz template gets a leaderboard.
+v4 publishes no template without a license, so a published template without one is migrated
+unpublished.
 Tags of the same language whose names differ only in case or surrounding space are merged.
 A license missing from the catalogue, one an operator had configured for v3, is added to it as not
 selectable.
 A template content copied from another template keeps that template's license and attribution.
 
-A published template whose creator no longer exists keeps that creator as a tombstone user:
+A template which is published after the migration and whose creator no longer exists keeps that
+creator as a tombstone user:
 a user row with the v3 ID in the state v4 leaves an account in once it has been deleted.
 It is not counted, listed, swept or able to log in, and no deletion event fires for it.
 An unpublished template whose creator no longer exists is skipped, as nobody could reach it.
@@ -218,4 +267,6 @@ An unpublished template whose creator no longer exists is skipped, as nobody cou
 Tombstone users are not the ghost user,
 which stands in for missing room owners and the creators of announcements, Q&A posts and votes.
 The ghost user is one shared row, for data where it does not matter whose it was.
-A tombstone user is one row per missing v3 user, for data where it does.
+A tombstone user is one row per missing v3 user, for data where it does:
+v4 allows only one answer per user and round, and leaderboards rank answers by their creator,
+so one shared stand-in would merge the answers of different people.

@@ -326,5 +326,334 @@
       "rows": 2
     },
     "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000015",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 15",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000016",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 16",
+    "format": "GRID",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000017",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 17",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000018",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 18",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2026-01-02T10:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000019",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "updateTimestamp": "2026-01-02T09:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 19",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2999-01-01T00:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000020",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 20",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2026-01-02T10:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 30,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000021",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "updateTimestamp": "2026-01-02T09:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 21",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2999-01-01T00:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 30,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000022",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 22",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000023",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 23",
+    "format": "PRIORITIZATION",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "P"
+      },
+      {
+        "label": "Q"
+      },
+      {
+        "label": "R"
+      }
+    ],
+    "correctOptionIndexes": [],
+    "assignablePoints": 100,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000024",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 24",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "templateId": "e0000000000000000000000000000004",
+    "groupTemplateId": "f0000000000000000000000000000003",
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000025",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 25",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2026-01-02T10:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000026",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 26",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2026-01-02T10:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
+  },
+  {
+    "_id": "d0000000000000000000000000000027",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "subject": "",
+    "body": "Content 27",
+    "format": "BINARY",
+    "abstentionsAllowed": true,
+    "state": {
+      "round": 1,
+      "answeringEndTime": "2026-01-02T10:00:00.000+00:00",
+      "answersPublished": false
+    },
+    "duration": 30,
+    "weight": 1,
+    "options": [
+      {
+        "label": "Yes"
+      },
+      {
+        "label": "No"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "Content"
   }
 ]

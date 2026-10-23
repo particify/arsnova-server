@@ -1,0 +1,202 @@
+[
+  {
+    "_id": "c0000000000000000000000000000001",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Mixed series",
+    "groupType": "MIXED",
+    "contentIds": [
+      "d0000000000000000000000000000001",
+      "d0000000000000000000000000000002",
+      "d0000000000000000000000000000003",
+      "d0000000000000000000000000000004",
+      "d0000000000000000000000000000005",
+      "d0000000000000000000000000000006",
+      "d0000000000000000000000000000007",
+      "d0000000000000000000000000000008",
+      "d0000000000000000000000000000009",
+      "d0000000000000000000000000000010",
+      "d0000000000000000000000000000011",
+      "d0000000000000000000000000000012",
+      "d0000000000000000000000000000013",
+      "d0000000000000000000000000000014",
+      "d0000000000000000000000000000099"
+    ],
+    "published": true,
+    "publishingMode": "ALL",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "templateId": "f0000000000000000000000000000001",
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000002",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Live quiz",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000002",
+      "d0000000000000000000000000000001"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 1,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000003",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000009",
+    "name": "Lost series",
+    "groupType": "SURVEY",
+    "contentIds": [
+      "d0000000000000000000000000000015"
+    ],
+    "published": true,
+    "publishingMode": "ALL",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000004",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Mixed series",
+    "groupType": "MIXED",
+    "contentIds": [
+      "d0000000000000000000000000000015",
+      "d0000000000000000000000000000016"
+    ],
+    "published": true,
+    "publishingMode": "UP_TO",
+    "publishingIndex": 1,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000005",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Timed quiz",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000018",
+      "d0000000000000000000000000000019",
+      "d0000000000000000000000000000020"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 1,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000006",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Revisited quiz",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000021",
+      "d0000000000000000000000000000022"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 1,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000007",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Survey",
+    "groupType": "SURVEY",
+    "contentIds": [
+      "d0000000000000000000000000000023",
+      "d0000000000000000000000000000024"
+    ],
+    "published": true,
+    "publishingMode": "ALL",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000008",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Live stopped",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000025"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000009",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Live stopped empty",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000026"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  },
+  {
+    "_id": "c0000000000000000000000000000010",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "roomId": "a0000000000000000000000000000001",
+    "name": "Live expired",
+    "groupType": "QUIZ",
+    "contentIds": [
+      "d0000000000000000000000000000027"
+    ],
+    "published": true,
+    "publishingMode": "LIVE",
+    "publishingIndex": 0,
+    "statisticsPublished": true,
+    "correctOptionsPublished": false,
+    "leaderboardEnabled": true,
+    "type": "ContentGroup"
+  }
+]

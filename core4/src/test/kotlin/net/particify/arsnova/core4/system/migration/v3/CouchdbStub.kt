@@ -9,20 +9,27 @@ import java.net.InetSocketAddress
 import java.net.URLDecoder
 import tools.jackson.module.kotlin.readValue
 
+private const val HTTP_INTERNAL_SERVER_ERROR = 500
+
 /** The documents `_all_docs` is asked for. */
 private val DOCUMENT_DESIGNS = listOf("Content", "ContentGroupTemplate", "ContentTemplate")
 
+private const val ANSWER_QUERIES = "/_design/Answer/_view/by_contentid_creatorid_round/queries"
+
 /**
- * Answers the CouchDB requests of the migration from [MigrationFixtures]: the `by_id` views and
- * `_all_docs` by keys. Other views have no rows.
+ * Answers the CouchDB requests of the migration from [MigrationFixtures]: the `by_id` views, the
+ * `queries` endpoint of the answer view and `_all_docs` by keys. Other views have no rows.
  */
 class CouchdbStub : AutoCloseable {
   private val objectMapper = MigrationFixtures.objectMapper
   private val docsByDesign = mutableMapOf<String, List<Map<String, Any?>>>()
+  private val failures = mutableSetOf<Pair<String, String>>()
 
   private val server: HttpServer =
       HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
-        createContext("/") { exchange -> respond(exchange, rows(exchange)) }
+        createContext("/") { exchange ->
+          if (consumeFailure(exchange)) fail(exchange) else respond(exchange, body(exchange))
+        }
         start()
       }
 
@@ -31,13 +38,44 @@ class CouchdbStub : AutoCloseable {
 
   override fun close() = server.stop(0)
 
-  private fun rows(exchange: HttpExchange): List<Map<String, Any?>> {
+  @Synchronized
+  fun addDocuments(design: String, documents: List<Map<String, Any?>>) {
+    docsByDesign[design] = (docs(design) + documents).sortedBy { it["_id"] as String }
+  }
+
+  @Synchronized
+  fun removeDocuments(design: String, ids: Collection<String>) {
+    docsByDesign[design] = docs(design).filter { it["_id"] !in ids }
+  }
+
+  /** In the order the `by_id` view returns them. */
+  @Synchronized fun ids(design: String): List<String> = docs(design).map { it["_id"] as String }
+
+  /** Fails the next `by_id` request of [design] for the page which starts at [startKey]. */
+  @Synchronized
+  fun failOnce(design: String, startKey: String) {
+    failures.add(design to startKey)
+  }
+
+  @Synchronized
+  private fun consumeFailure(exchange: HttpExchange): Boolean {
+    val path = exchange.requestURI.path.removePrefix("/arsnova3")
+    if (!path.endsWith("/_view/by_id")) return false
+    val startKey =
+        parameters(exchange.requestURI.rawQuery)["startkey"]?.let {
+          objectMapper.readValue<String>(it)
+        }
+    return failures.remove(path.split("/")[2] to startKey.orEmpty())
+  }
+
+  private fun body(exchange: HttpExchange): Map<String, Any?> {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
     val params = parameters(exchange.requestURI.rawQuery)
     return when {
-      path == "/_all_docs" -> allDocs(exchange)
-      path.endsWith("/_view/by_id") -> byId(path.split("/")[2], params)
-      else -> listOf()
+      path == ANSWER_QUERIES -> mapOf("results" to answerQueries(exchange))
+      path == "/_all_docs" -> mapOf("rows" to allDocs(exchange))
+      path.endsWith("/_view/by_id") -> mapOf("rows" to byId(path.split("/")[2], params))
+      else -> mapOf("rows" to listOf<Any>())
     }
   }
 
@@ -45,6 +83,39 @@ class CouchdbStub : AutoCloseable {
     val startKey = params["startkey"]?.let { objectMapper.readValue<String>(it) } ?: ""
     val limit = params["limit"]?.toInt() ?: Int.MAX_VALUE
     return docs(design).filter { (it["_id"] as String) >= startKey }.take(limit).map(::row)
+  }
+
+  private fun answerQueries(exchange: HttpExchange): List<Map<String, Any?>> =
+      objectMapper
+          .readValue<Map<String, List<Map<String, Any?>>>>(exchange.requestBody)
+          .getValue("queries")
+          .map { mapOf("rows" to answers(it)) }
+
+  /**
+   * The rows of the answers to the content the `startkey` starts with, from the `startkey` and
+   * `startkey_docid` on, in the order of the view.
+   */
+  private fun answers(query: Map<String, Any?>): List<Map<String, Any?>> {
+    val startKey = query.getValue("startkey") as List<*>
+    val start =
+        if (startKey.size == 1) null
+        else
+            AnswerKey(
+                startKey[1] as String?,
+                (startKey[2] as Number?)?.toInt(),
+                query["startkey_docid"] as String? ?: "")
+    return docs("Answer")
+        .filter { it["contentId"] == startKey.first() }
+        .map { AnswerKey.of(it) to it }
+        .sortedWith { a, b -> AnswerKey.ORDER.compare(a.first, b.first) }
+        .filter { start == null || AnswerKey.ORDER.compare(it.first, start) >= 0 }
+        .take((query["limit"] as Number?)?.toInt() ?: Int.MAX_VALUE)
+        .map { (key, doc) ->
+          mapOf(
+              "id" to key.id,
+              "key" to listOf(doc["contentId"], key.creatorId, key.round),
+              "doc" to doc)
+        }
   }
 
   private fun allDocs(exchange: HttpExchange): List<Map<String, Any?>> {
@@ -77,10 +148,29 @@ class CouchdbStub : AutoCloseable {
             name to URLDecoder.decode(value, Charsets.UTF_8)
           }
 
-  private fun respond(exchange: HttpExchange, rows: List<Map<String, Any?>>) {
-    val body = objectMapper.writeValueAsBytes(mapOf("rows" to rows))
+  /** The answer view's key after the content ID, then the document ID, which orders equal keys. */
+  private data class AnswerKey(val creatorId: String?, val round: Int?, val id: String) {
+    companion object {
+      val ORDER: Comparator<AnswerKey> =
+          compareBy<AnswerKey, String?>(nullsFirst<String>()) { it.creatorId }
+              .thenBy(nullsFirst<Int>()) { it.round }
+              .thenBy { it.id }
+
+      fun of(doc: Map<String, Any?>) =
+          AnswerKey(
+              doc["creatorId"] as String?, (doc["round"] as Number?)?.toInt(), doc["_id"] as String)
+    }
+  }
+
+  private fun fail(exchange: HttpExchange) {
+    exchange.sendResponseHeaders(HTTP_INTERNAL_SERVER_ERROR, -1)
+    exchange.close()
+  }
+
+  private fun respond(exchange: HttpExchange, body: Map<String, Any?>) {
+    val bytes = objectMapper.writeValueAsBytes(body)
     exchange.responseHeaders.add("Content-Type", "application/json")
-    exchange.sendResponseHeaders(200, body.size.toLong())
-    exchange.responseBody.use { it.write(body) }
+    exchange.sendResponseHeaders(200, bytes.size.toLong())
+    exchange.responseBody.use { it.write(bytes) }
   }
 }

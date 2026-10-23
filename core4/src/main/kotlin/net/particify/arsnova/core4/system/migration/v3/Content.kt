@@ -24,6 +24,7 @@ data class Content(
     val duration: Int = 0,
     val weight: Int = 1,
     val state: State? = null,
+    val templateId: String? = null,
     val groupTemplateId: String? = null,
     val options: List<Option> = listOf(),
     val correctOptionIndexes: List<Int> = listOf(),
@@ -40,6 +41,8 @@ data class Content(
     val maxAnswers: Int = 1,
 ) : Entity {
   data class State(
+      val round: Int = 1,
+      val answeringEndTime: Instant? = null,
       val answersPublished: Boolean = false,
   )
 
