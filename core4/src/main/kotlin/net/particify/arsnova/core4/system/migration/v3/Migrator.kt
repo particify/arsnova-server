@@ -6,19 +6,24 @@ package net.particify.arsnova.core4.system.migration.v3
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
 import java.time.Instant
+import java.util.UUID
 import net.particify.arsnova.core4.announcement.Announcement
 import net.particify.arsnova.core4.announcement.internal.AnnouncementRepository
 import net.particify.arsnova.core4.common.AuditMetadata
 import net.particify.arsnova.core4.room.Membership
 import net.particify.arsnova.core4.room.Room
 import net.particify.arsnova.core4.room.RoomRole
+import net.particify.arsnova.core4.room.RoomUserAlias
 import net.particify.arsnova.core4.room.internal.RoomRepository
 import net.particify.arsnova.core4.system.migration.v3.Announcement as AnnouncementV3
 import net.particify.arsnova.core4.system.migration.v3.MigrationHelper.typeReference
 import net.particify.arsnova.core4.system.migration.v3.Room as RoomV3
+import net.particify.arsnova.core4.system.migration.v3.RoomUserAlias as RoomUserAliasV3
 import net.particify.arsnova.core4.user.User
 import net.particify.arsnova.core4.user.internal.RoleRepository
 import net.particify.arsnova.core4.user.internal.UserServiceImpl
+import org.hibernate.query.NativeQuery
+import org.hibernate.type.StandardBasicTypes
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.http.MediaType
@@ -27,6 +32,14 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClient
 
 const val JDBC_BATCH_SIZE = 50
+
+/** Native, as JPA cannot reference a soft-deleted user such as a tombstone user. */
+private val INSERT_ROOM_USER_ALIAS =
+    """
+    INSERT INTO room.user_alias (id, version, room_id, user_id, alias, seed)
+    VALUES (:id, 0, :roomId, :userId, :alias, :seed)
+    """
+        .trimIndent()
 
 /** Handles migration of data for users, rooms and announcements from v3. */
 @Component
@@ -41,6 +54,7 @@ class Migrator(
     private val announcementRepository: AnnouncementRepository,
     private val authProviderMigrator: AuthProviderMigrator,
     private val postProcessor: UserMigrationPostProcessor,
+    private val tombstoneUsers: TombstoneUsers,
     private val properties: MigrationProperties,
 ) {
   companion object {
@@ -204,6 +218,72 @@ class Migrator(
               lastActivityAt = it.lastAccess)
       room.userRoles.add(newMembership)
     }
+  }
+
+  /**
+   * Runs after the question series, so that the alias of a deleted user whose answers were kept
+   * finds the tombstone user standing in for them.
+   */
+  @Transactional
+  fun migrateRoomUserAliases() {
+    logger.info("Migrating RoomUserAlias data...")
+    val count =
+        entityManager
+            .createQuery("SELECT COUNT(a) FROM RoomUserAlias a", Long::class.javaObjectType)
+            .singleResult
+    if (count > 0) {
+      logger.warn("RoomUserAlias table not empty ({}), skipping migration.", count)
+      return
+    }
+    // Of several aliases of a user in a room, the first by ID is kept.
+    val migratedPairs = mutableSetOf<Pair<UUID, UUID>>()
+    var missingUserCount = 0
+    couchdbMigrator.migrate<RoomUserAliasV3> {
+      if (!migrateRoomUserAlias(it, migratedPairs)) missingUserCount++
+      null
+    }
+    if (missingUserCount > 0) {
+      logger.warn("Users missing for {} room user aliases.", missingUserCount)
+    }
+  }
+
+  /** Returns false only if the alias was dropped because its user does not exist. */
+  private fun migrateRoomUserAlias(
+      alias: RoomUserAliasV3,
+      migratedPairs: MutableSet<Pair<UUID, UUID>>
+  ): Boolean {
+    val roomId = UuidHelper.stringToUuid(alias.roomId)!!
+    val userId = UuidHelper.stringToUuid(alias.userId)!!
+    val userExists = tombstoneUsers.findExisting(listOf(userId)).isNotEmpty()
+    val reason =
+        when {
+          !roomRepository.existsById(roomId) -> "room $roomId not found"
+          userExists && !migratedPairs.add(roomId to userId) ->
+              "user $userId has another alias in room $roomId"
+          else -> null
+        }
+    when {
+      reason != null -> logger.warn("RoomUserAlias {} dropped: {}.", alias.id, reason)
+      !userExists -> logger.debug("RoomUserAlias {} dropped: user {} not found.", alias.id, userId)
+      else -> insertRoomUserAlias(alias, roomId, userId)
+    }
+    return userExists || reason != null
+  }
+
+  private fun insertRoomUserAlias(alias: RoomUserAliasV3, roomId: UUID, userId: UUID) {
+    if ((alias.alias?.length ?: 0) > RoomUserAlias.MAX_ALIAS_LENGTH) {
+      logger.warn("Truncating alias of RoomUserAlias {}.", alias.id)
+    }
+    entityManager
+        .createNativeQuery(INSERT_ROOM_USER_ALIAS)
+        .unwrap(NativeQuery::class.java)
+        .setParameter("id", UuidHelper.stringToUuid(alias.id))
+        .setParameter("roomId", roomId)
+        .setParameter("userId", userId)
+        .setParameter(
+            "alias", alias.alias?.take(RoomUserAlias.MAX_ALIAS_LENGTH), StandardBasicTypes.STRING)
+        .setParameter("seed", alias.seed)
+        .executeUpdate()
   }
 
   @Transactional

@@ -1,9 +1,9 @@
 = Migration from v3
 
 Data from a v3 installation can be imported into core4:
-user profiles, rooms and their memberships, announcements, the Q&A with its settings, posts and
-votes, violation reports, question series with their contents, rounds and answers,
-and templates with their tags.
+user profiles, rooms with their memberships and user aliases, announcements, the Q&A with its
+settings, posts and votes, violation reports, question series with their contents, rounds and
+answers, and templates with their tags.
 The sources are v3's CouchDB database, the room access of the authorization service and the database
 of the Q&A service.
 
@@ -19,7 +19,7 @@ Spring AOT decides at build time which beans exist, and the migration's beans ar
 so starting an AOT build with `spring.aot.enabled=true` and the migration enabled fails instead.
 
 The migration runs in steps, in this order: users, rooms, announcements, the Q&A settings,
-the Q&A posts and votes, violation reports, templates and question series.
+the Q&A posts and votes, violation reports, templates, question series and room user aliases.
 Each step runs in a single transaction,
 and it is skipped with a warning if the table it writes already contains rows,
 so a second run cannot half-overwrite an installation which is already in use.
@@ -167,6 +167,14 @@ They are still given a username, for the deletion reason above:
 without one they would be treated as unverified and removed on the short threshold.
 The consequence is that such an account exists, is counted, and is discoverable by its display ID,
 while nobody can authenticate as it until core4 gains a login path for that provider.
+
+== Room user aliases
+
+Aliases are migrated last, after the question series.
+An alias of a room which was not migrated is skipped.
+So is the alias of a user who was not migrated, unless a tombstone user stands in for them because
+their answers or templates were kept.
+Of several aliases of one user in a room, only the first by ID is kept.
 
 == Contents and formats
 

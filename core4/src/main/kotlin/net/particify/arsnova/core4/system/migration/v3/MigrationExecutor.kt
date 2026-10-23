@@ -45,6 +45,7 @@ class MigrationExecutor(
     violationReportMigrator.migrateViolationReports()
     templateMigrator.migrate()
     questionnaireMigrator.migrate()
+    migrator.migrateRoomUserAliases()
     applicationEventPublisher.publishEvent(MigrationCompletedEvent())
     logger.info("Migration completed.")
     SpringApplication.exit(applicationContext)
