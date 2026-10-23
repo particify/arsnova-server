@@ -11,7 +11,6 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 
-private const val MAX_TAG_NAME_LENGTH = 50
 private const val MAX_TAGS_PER_TEMPLATE = 20
 
 @Service
@@ -93,8 +92,9 @@ class TemplateTagServiceImpl(private val templateTagRepository: TemplateTagRepos
 
   private fun normalizeName(name: String): String {
     val trimmed = name.trim()
-    if (trimmed.isEmpty() || trimmed.length > MAX_TAG_NAME_LENGTH) {
-      throw InvalidInputException("Tag names must have 1 to $MAX_TAG_NAME_LENGTH characters")
+    if (trimmed.isEmpty() || trimmed.length > TemplateTag.MAX_NAME_LENGTH) {
+      throw InvalidInputException(
+          "Tag names must have 1 to ${TemplateTag.MAX_NAME_LENGTH} characters")
     }
     return trimmed
   }

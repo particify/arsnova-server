@@ -1,0 +1,82 @@
+[
+  {
+    "_id": "e0000000000000000000000000000001",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "subject": "",
+    "body": "Template CHOICE",
+    "format": "CHOICE",
+    "abstentionsAllowed": true,
+    "duration": 0,
+    "weight": 1,
+    "options": [
+      {
+        "label": "A"
+      },
+      {
+        "label": "B"
+      }
+    ],
+    "correctOptionIndexes": [
+      0
+    ],
+    "multiple": false,
+    "type": "ContentTemplate"
+  },
+  {
+    "_id": "e0000000000000000000000000000002",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "subject": "",
+    "body": "Template WORDCLOUD",
+    "format": "WORDCLOUD",
+    "abstentionsAllowed": true,
+    "duration": 0,
+    "weight": 1,
+    "maxAnswers": 2,
+    "bannedKeywords": [
+      "bad"
+    ],
+    "groupTemplateId": "f0000000000000000000000000000002",
+    "templateId": "e0000000000000000000000000000009",
+    "type": "ContentTemplate"
+  },
+  {
+    "_id": "e0000000000000000000000000000003",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "subject": "",
+    "body": "Template SLIDE",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "duration": 0,
+    "weight": 1,
+    "type": "ContentTemplate"
+  },
+  {
+    "_id": "e0000000000000000000000000000004",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "subject": "",
+    "body": "Template SLIDE",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "duration": 0,
+    "weight": 1,
+    "type": "ContentTemplate"
+  },
+  {
+    "_id": "e0000000000000000000000000000005",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "subject": "",
+    "body": "Copied from a skipped template",
+    "format": "SLIDE",
+    "abstentionsAllowed": true,
+    "duration": 0,
+    "weight": 1,
+    "templateId": "e0000000000000000000000000000004",
+    "groupTemplateId": "f0000000000000000000000000000003",
+    "type": "ContentTemplate"
+  }
+]
