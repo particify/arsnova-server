@@ -15,12 +15,16 @@ import net.particify.arsnova.core4.user.User
 import net.particify.arsnova.core4.user.exception.UserNotFoundException
 import net.particify.arsnova.core4.user.internal.LocalUserServiceImpl
 import net.particify.arsnova.core4.user.internal.UserServiceImpl
+import net.particify.arsnova.core4.user.internal.VERIFICATION_CODE_LENGTH
 import org.springframework.graphql.data.method.annotation.Argument
 import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.data.method.annotation.SchemaMapping
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.stereotype.Controller
+
+/** Codes are mailed zero-padded, so a code of any other form cannot be one. */
+private const val VERIFICATION_CODE_PATTERN = "\\d{$VERIFICATION_CODE_LENGTH}"
 
 @Controller
 @PreAuthorize("hasRole('USER')")
@@ -53,7 +57,7 @@ class UserMutationController(
 
   @MutationMapping
   fun verifyUserMailAddress(
-      @Argument @Pattern(regexp = "\\d+") verificationCode: String,
+      @Argument @Pattern(regexp = VERIFICATION_CODE_PATTERN) verificationCode: String,
       @AuthenticationPrincipal principal: AuthenticatedUser
   ): User {
     return localUserService.completeMailVerification(
@@ -63,7 +67,7 @@ class UserMutationController(
   @MutationMapping
   @PreAuthorize("hasRole('CHALLENGE_SOLVED')")
   fun verifyUserMailAddressUnauthenticated(
-      @Argument @Pattern(regexp = "\\d+") verificationCode: String,
+      @Argument @Pattern(regexp = VERIFICATION_CODE_PATTERN) verificationCode: String,
       @Argument userId: UUID,
       @Argument password: String?
   ): User {
@@ -131,11 +135,7 @@ class UserMutationController(
   fun resetUserPassword(
       @Argument mailAddress: String,
       @Argument password: String,
-      @Argument
-      @Pattern(
-          regexp = "\\d+",
-      )
-      verificationCode: String
+      @Argument @Pattern(regexp = VERIFICATION_CODE_PATTERN) verificationCode: String
   ): User {
     val user =
         userService.findByMailAddress(mailAddress.lowercase()) ?: throw UserNotFoundException()
