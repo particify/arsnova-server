@@ -6,6 +6,9 @@ package net.particify.arsnova.core4.user
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.TestcontainersConfiguration
 import net.particify.arsnova.core4.common.exception.InvalidInputException
 import net.particify.arsnova.core4.user.exception.InvalidPasswordException
@@ -13,6 +16,8 @@ import net.particify.arsnova.core4.user.exception.InvalidUserStateException
 import net.particify.arsnova.core4.user.exception.InvalidVerificationCodeException
 import net.particify.arsnova.core4.user.exception.WeakPasswordException
 import net.particify.arsnova.core4.user.internal.LocalUserServiceImpl
+import net.particify.arsnova.core4.user.internal.UserRepository
+import net.particify.arsnova.core4.user.internal.VERIFICATION_MAX_ERRORS
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -24,6 +29,8 @@ import org.springframework.test.context.ActiveProfiles
 
 /** Random, so that nothing but its length and character set make it hard to guess. */
 private const val STRONG_PASSWORD = "sXQodP0UYeGQXuXE"
+
+private const val CONCURRENT_ATTEMPTS = 30
 
 private val WEAK_PASSWORDS = listOf("abcXYZ123!", "AaBbCc123", "1qay2wsx", "P@ssw0rd", "Aaaaaaaa")
 
@@ -42,6 +49,7 @@ class LocalUserServiceTests {
   @Autowired lateinit var localUserService: LocalUserServiceImpl
   @Autowired lateinit var mailService: RecordingMailService
   @Autowired lateinit var passwordEncoder: PasswordEncoder
+  @Autowired lateinit var userRepository: UserRepository
 
   @Test
   fun shouldClaimUnverifiedUser() {
@@ -82,10 +90,11 @@ class LocalUserServiceTests {
   fun shouldVerifyMail() {
     val mailAddress = "shouldVerifyMail@example.com"
     val user =
-        User(
-            unverifiedMailAddress = mailAddress,
-            verificationCode = 12345678,
-            verificationExpiresAt = Instant.now().plusSeconds(10))
+        userRepository.save(
+            User(
+                unverifiedMailAddress = mailAddress,
+                verificationCode = 12345678,
+                verificationExpiresAt = Instant.now().plusSeconds(10)))
     Assertions.assertDoesNotThrow {
       localUserService.completeMailVerification(user, user.verificationCode!!)
     }
@@ -95,10 +104,11 @@ class LocalUserServiceTests {
   fun shouldNotVerifyMailOnCodeMismatch() {
     val mailAddress = "shouldVerifyMail@example.com"
     val user =
-        User(
-            unverifiedMailAddress = mailAddress,
-            verificationCode = 12345678,
-            verificationExpiresAt = Instant.now().plusSeconds(10))
+        userRepository.save(
+            User(
+                unverifiedMailAddress = mailAddress,
+                verificationCode = 12345678,
+                verificationExpiresAt = Instant.now().plusSeconds(10)))
     Assertions.assertThrows(InvalidVerificationCodeException::class.java) {
       localUserService.completeMailVerification(user, 87654321)
     }
@@ -187,9 +197,10 @@ class LocalUserServiceTests {
     val user =
         localUserService.initiatePasswordSetup(
             User(mailAddress = "shouldcompletepasswordsetup@example.com"), Locale.ENGLISH)
-    localUserService.completePasswordReset(user, STRONG_PASSWORD, user.verificationCode!!)
-    Assertions.assertNotNull(user.password)
-    Assertions.assertNotNull(user.passwordChangedAt)
+    val updatedUser =
+        localUserService.completePasswordReset(user, STRONG_PASSWORD, user.verificationCode!!)
+    Assertions.assertNotNull(updatedUser.password)
+    Assertions.assertNotNull(updatedUser.passwordChangedAt)
   }
 
   @Test
@@ -230,14 +241,15 @@ class LocalUserServiceTests {
   fun shouldNotVerifyMailWithInvalidPassword() {
     INVALID_PASSWORDS.forEach {
       val user =
-          User(
-              unverifiedMailAddress = "shouldNotVerifyMailWithInvalidPassword@example.com",
-              verificationCode = 12345678,
-              verificationExpiresAt = Instant.now().plusSeconds(10))
+          userRepository.save(
+              User(
+                  unverifiedMailAddress = "shouldNotVerifyMailWithInvalidPassword@example.com",
+                  verificationCode = 12345678,
+                  verificationExpiresAt = Instant.now().plusSeconds(10)))
       assertThrows<InvalidPasswordException>(it) {
         localUserService.completeMailVerification(user, user.verificationCode!!, it)
       }
-      Assertions.assertNull(user.password)
+      Assertions.assertNull(userRepository.findByIdOrNull(user.id!!)!!.password)
     }
   }
 
@@ -245,26 +257,29 @@ class LocalUserServiceTests {
   fun shouldNotVerifyMailWithWeakPassword() {
     WEAK_PASSWORDS.forEach {
       val user =
-          User(
-              unverifiedMailAddress = "shouldNotVerifyMailWithWeakPassword@example.com",
-              verificationCode = 12345678,
-              verificationExpiresAt = Instant.now().plusSeconds(10))
+          userRepository.save(
+              User(
+                  unverifiedMailAddress = "shouldNotVerifyMailWithWeakPassword@example.com",
+                  verificationCode = 12345678,
+                  verificationExpiresAt = Instant.now().plusSeconds(10)))
       assertThrows<WeakPasswordException>(it) {
         localUserService.completeMailVerification(user, user.verificationCode!!, it)
       }
-      Assertions.assertNull(user.password)
+      Assertions.assertNull(userRepository.findByIdOrNull(user.id!!)!!.password)
     }
   }
 
   @Test
   fun shouldVerifyMailWithStrongPassword() {
     val user =
-        User(
-            unverifiedMailAddress = "shouldVerifyMailWithStrongPassword@example.com",
-            verificationCode = 12345678,
-            verificationExpiresAt = Instant.now().plusSeconds(10))
-    localUserService.completeMailVerification(user, user.verificationCode!!, STRONG_PASSWORD)
-    Assertions.assertTrue(passwordEncoder.matches(STRONG_PASSWORD, user.password))
+        userRepository.save(
+            User(
+                unverifiedMailAddress = "shouldVerifyMailWithStrongPassword@example.com",
+                verificationCode = 12345678,
+                verificationExpiresAt = Instant.now().plusSeconds(10)))
+    val verifiedUser =
+        localUserService.completeMailVerification(user, user.verificationCode!!, STRONG_PASSWORD)
+    Assertions.assertTrue(passwordEncoder.matches(STRONG_PASSWORD, verifiedUser.password))
   }
 
   @Test
@@ -276,7 +291,7 @@ class LocalUserServiceTests {
       assertThrows<WeakPasswordException>(it) {
         localUserService.completePasswordReset(user, it, user.verificationCode!!)
       }
-      Assertions.assertNull(user.password)
+      Assertions.assertNull(userRepository.findByIdOrNull(user.id!!)!!.password)
     }
   }
 
@@ -289,8 +304,42 @@ class LocalUserServiceTests {
       assertThrows<InvalidPasswordException>(it) {
         localUserService.completePasswordReset(user, it, user.verificationCode!!)
       }
-      Assertions.assertNull(user.password)
+      Assertions.assertNull(userRepository.findByIdOrNull(user.id!!)!!.password)
     }
+  }
+
+  /** Attempts made at the same time are each counted, so together they cannot exceed the limit. */
+  @Test
+  fun shouldCountConcurrentVerificationAttempts() {
+    val user =
+        localUserService.initiatePasswordSetup(
+            User(mailAddress = "shouldcountconcurrentverificationattempts@example.com"),
+            Locale.ENGLISH)
+    val code = user.verificationCode!!
+    runConcurrently(user.id!!, CONCURRENT_ATTEMPTS) { copy, index ->
+      localUserService.completePasswordReset(copy, STRONG_PASSWORD, (code + 1 + index) % 1_000_000)
+    }
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(VERIFICATION_MAX_ERRORS, persistedUser.verificationErrors)
+    assertThrows<InvalidUserStateException> {
+      localUserService.completePasswordReset(persistedUser, STRONG_PASSWORD, code)
+    }
+    Assertions.assertNull(userRepository.findByIdOrNull(user.id!!)!!.password)
+  }
+
+  @Test
+  fun shouldRedeemVerificationCodeOnlyOnce() {
+    val user =
+        localUserService.initiatePasswordSetup(
+            User(mailAddress = "shouldredeemverificationcodeonlyonce@example.com"), Locale.ENGLISH)
+    val results =
+        runConcurrently(user.id!!, 2) { copy, _ ->
+          localUserService.completePasswordReset(copy, STRONG_PASSWORD, user.verificationCode!!)
+        }
+    Assertions.assertEquals(1, results.count { it.isSuccess })
+    Assertions.assertInstanceOf(
+        InvalidVerificationCodeException::class.java,
+        results.single { it.isFailure }.exceptionOrNull())
   }
 
   @Test
@@ -341,6 +390,33 @@ class LocalUserServiceTests {
     val user = localAccountUser("shouldCheckOldPasswordBeforeNewOne@example.com")
     assertThrows<InvalidInputException> {
       localUserService.updatePassword(user, "wrong-old-password", WEAK_PASSWORDS.first())
+    }
+  }
+
+  /**
+   * Runs [action] in parallel, each time with its own copy of the user loaded beforehand, as
+   * separate requests would.
+   */
+  private fun runConcurrently(
+      userId: UUID,
+      count: Int,
+      action: (User, Int) -> Unit
+  ): List<Result<Unit>> {
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(count)
+    try {
+      val futures =
+          (0 until count).map { index ->
+            val copy = userRepository.findByIdOrNull(userId)!!
+            executor.submit<Result<Unit>> {
+              start.await()
+              runCatching { action(copy, index) }
+            }
+          }
+      start.countDown()
+      return futures.map { it.get(1, TimeUnit.MINUTES) }
+    } finally {
+      executor.shutdownNow()
     }
   }
 

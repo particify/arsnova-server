@@ -11,8 +11,11 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.ScrollPosition
 import org.springframework.data.domain.Window
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.querydsl.QuerydslPredicateExecutor
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
 
 @Suppress("TooManyFunctions")
 interface UserRepository : JpaRepository<User, UUID>, QuerydslPredicateExecutor<User> {
@@ -64,4 +67,21 @@ interface UserRepository : JpaRepository<User, UUID>, QuerydslPredicateExecutor<
   fun existsByMailAddress(mailAddress: String): Boolean
 
   fun existsByUsername(username: String): Boolean
+
+  /**
+   * Counts a verification attempt unless the limit has been reached or the code has expired, and
+   * returns the number of updated rows. The attempt is committed on its own so that nothing rolls
+   * it back, and the version is raised so that a copy loaded before cannot be saved over it.
+   *
+   * Without a surrounding transaction, the update runs in the persistence context a web request
+   * keeps open, which still holds the user as loaded before. Clearing it makes the next lookup read
+   * the updated row instead of returning that copy.
+   */
+  @Modifying(clearAutomatically = true)
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Query(
+      "UPDATE User u " +
+          "SET u.verificationErrors = u.verificationErrors + 1, u.version = u.version + 1 " +
+          "WHERE u.id = :id AND u.verificationErrors < :maxErrors AND u.verificationExpiresAt > :now")
+  fun countVerificationAttempt(id: UUID, maxErrors: Int, now: Instant): Int
 }

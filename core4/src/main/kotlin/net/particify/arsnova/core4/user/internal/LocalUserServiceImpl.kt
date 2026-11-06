@@ -28,6 +28,7 @@ import net.particify.arsnova.core4.user.exception.MailAddressAlreadyInUseExcepti
 import net.particify.arsnova.core4.user.exception.MailAddressNotAllowedException
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 
@@ -141,15 +142,16 @@ class LocalUserServiceImpl(
     if (!user.isMailAddressVerificationActive()) {
       throw InvalidUserStateException("Mail verification not initiated", user.id!!)
     }
-    checkVerificationCode(user, verificationCode)
+    val currentUser =
+        checkVerificationCode(user, verificationCode) { it.unverifiedMailAddress != null }
     if (!password.isNullOrEmpty()) {
-      if (!user.password.isNullOrEmpty()) {
+      if (!currentUser.password.isNullOrEmpty()) {
         throw InvalidInputException("Password is already set")
       }
-      checkNewPassword(user, password, user.unverifiedMailAddress)
-      user.password = encodePassword(password)
+      checkNewPassword(currentUser, password, currentUser.unverifiedMailAddress)
+      currentUser.password = encodePassword(password)
     }
-    return updateMailAddressFromUnverified(user)
+    return redeemingVerificationCode { updateMailAddressFromUnverified(currentUser) }
   }
 
   fun initiatePasswordReset(user: User, locale: Locale): User {
@@ -194,12 +196,13 @@ class LocalUserServiceImpl(
     if (!user.isPasswordResetVerificationActive()) {
       throw InvalidUserStateException("Password reset not initiated", user.id!!)
     }
-    checkVerificationCode(user, verificationCode)
-    checkNewPassword(user, password, user.mailAddress)
-    user.password = encodePassword(password)
-    user.passwordChangedAt = Instant.now()
-    user.resetVerification()
-    val persistedUser = userRepository.save(user)
+    val currentUser =
+        checkVerificationCode(user, verificationCode) { it.unverifiedMailAddress == null }
+    checkNewPassword(currentUser, password, currentUser.mailAddress)
+    currentUser.password = encodePassword(password)
+    currentUser.passwordChangedAt = Instant.now()
+    currentUser.resetVerification()
+    val persistedUser = redeemingVerificationCode { userRepository.save(currentUser) }
     eventPublisher.publishEvent(UserPasswordChangedEvent(persistedUser.id!!))
     return persistedUser
   }
@@ -253,13 +256,36 @@ class LocalUserServiceImpl(
         user.verificationExpiresAt)
   }
 
-  private fun checkVerificationCode(user: User, verificationCode: Int) {
-    if (user.verificationCode != verificationCode) {
-      user.verificationErrors = user.verificationErrors!!.inc()
-      userRepository.save(user)
+  /**
+   * Counts the attempt before comparing the code, so that attempts made at the same time cannot
+   * exceed the limit between them. Returns the user as stored after counting, which the caller has
+   * to continue with: the passed one is outdated.
+   */
+  private fun checkVerificationCode(
+      user: User,
+      verificationCode: Int,
+      isPurpose: (User) -> Boolean
+  ): User {
+    if (userRepository.countVerificationAttempt(
+        user.id!!, VERIFICATION_MAX_ERRORS, Instant.now()) == 0) {
       throw InvalidVerificationCodeException()
     }
+    val currentUser = userRepository.findByIdOrNull(user.id!!)
+    if (currentUser == null ||
+        !isPurpose(currentUser) ||
+        currentUser.verificationCode != verificationCode) {
+      throw InvalidVerificationCodeException()
+    }
+    return currentUser
   }
+
+  /** A redemption of the same code which completed first has already used it up. */
+  private fun <T> redeemingVerificationCode(redeem: () -> T): T =
+      try {
+        redeem()
+      } catch (e: ObjectOptimisticLockingFailureException) {
+        throw InvalidVerificationCodeException(e)
+      }
 
   fun updatePassword(user: User, oldPassword: String, newPassword: String): User {
     checkLocalAccountsEnabled()
