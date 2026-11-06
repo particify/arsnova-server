@@ -4,6 +4,7 @@
 package net.particify.arsnova.core4.user
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -11,6 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.TestcontainersConfiguration
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.user.exception.InvalidPasswordException
 import net.particify.arsnova.core4.user.exception.InvalidUserStateException
 import net.particify.arsnova.core4.user.exception.InvalidVerificationCodeException
@@ -18,6 +20,7 @@ import net.particify.arsnova.core4.user.exception.WeakPasswordException
 import net.particify.arsnova.core4.user.internal.LocalUserServiceImpl
 import net.particify.arsnova.core4.user.internal.UserRepository
 import net.particify.arsnova.core4.user.internal.VERIFICATION_MAX_ERRORS
+import net.particify.arsnova.core4.user.internal.VERIFICATION_VALIDITY_HOURS
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -308,6 +311,155 @@ class LocalUserServiceTests {
     }
   }
 
+  /**
+   * Requesting the reset again resends the pending code, so that attempts are not reset with it.
+   */
+  @Test
+  fun shouldResendValidPasswordResetCode() {
+    val user =
+        localUserService.initiatePasswordReset(
+            localAccountUser("shouldresendvalidpasswordresetcode@example.com"), Locale.ENGLISH)
+    assertThrows<InvalidVerificationCodeException> {
+      localUserService.completePasswordReset(
+          user, STRONG_PASSWORD, (user.verificationCode!! + 1) % 1_000_000)
+    }
+    val pendingUser = userRepository.findByIdOrNull(user.id!!)!!
+    val code = pendingUser.verificationCode
+    val expiresAt = pendingUser.verificationExpiresAt
+    localUserService.initiatePasswordReset(pendingUser, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(code, persistedUser.verificationCode)
+    Assertions.assertEquals(1, persistedUser.verificationErrors)
+    Assertions.assertEquals(expiresAt, persistedUser.verificationExpiresAt)
+    Assertions.assertEquals("%06d".format(code), mailService.data.last()["code"])
+  }
+
+  /** A locked code is answered like the mail cooldown, so that the response reveals no attempts. */
+  @Test
+  fun shouldNotReplaceRecentlyLockedPasswordResetCode() {
+    val user = lockedPasswordResetUser("shouldnotreplacerecentlylockedcode@example.com", 10)
+    assertNoMailWhileLocked(user) { localUserService.initiatePasswordReset(user, Locale.ENGLISH) }
+  }
+
+  @Test
+  fun shouldReplaceLockedPasswordResetCodeLater() {
+    val user = lockedPasswordResetUser("shouldreplacelockedcodelater@example.com", 120)
+    val previousExpiresAt = user.verificationExpiresAt!!
+    localUserService.initiatePasswordReset(user, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(0, persistedUser.verificationErrors)
+    Assertions.assertTrue(persistedUser.verificationExpiresAt!! > previousExpiresAt)
+    Assertions.assertEquals(
+        "%06d".format(persistedUser.verificationCode), mailService.data.last()["code"])
+  }
+
+  @Test
+  fun shouldReplaceExpiredPasswordResetCode() {
+    val user =
+        userRepository.save(
+            User(
+                mailAddress = "shouldreplaceexpiredpasswordresetcode@example.com",
+                password = passwordEncoder.encode(STRONG_PASSWORD),
+                verificationCode = 123456,
+                verificationErrors = 3,
+                verificationExpiresAt = Instant.now().minusSeconds(10)))
+    localUserService.initiatePasswordReset(user, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(0, persistedUser.verificationErrors)
+    Assertions.assertTrue(persistedUser.verificationExpiresAt!! > Instant.now())
+    Assertions.assertEquals(
+        "%06d".format(persistedUser.verificationCode), mailService.data.last()["code"])
+  }
+
+  @Test
+  fun shouldKeepCodeWhenClaimingSameAddressAgain() {
+    val mailAddress = "shouldkeepcodewhenclaimingsameaddressagain@example.com"
+    val user = claimWithWrongAttempt(mailAddress)
+    val code = user.verificationCode
+    val expiresAt = user.verificationExpiresAt
+    localUserService.claimUnverifiedUser(user, mailAddress, STRONG_PASSWORD, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(code, persistedUser.verificationCode)
+    Assertions.assertEquals(1, persistedUser.verificationErrors)
+    Assertions.assertEquals(expiresAt, persistedUser.verificationExpiresAt)
+    Assertions.assertEquals("%06d".format(code), mailService.data.last()["code"])
+  }
+
+  @Test
+  fun shouldKeepCodeWhenClaimingSameAddressInOtherCase() {
+    val user = claimWithWrongAttempt("Should-Keep-Code-In-Other-Case@Example.com")
+    val code = user.verificationCode
+    localUserService.claimUnverifiedUser(
+        user, "should-keep-code-in-other-case@EXAMPLE.com", STRONG_PASSWORD, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(code, persistedUser.verificationCode)
+    Assertions.assertEquals(1, persistedUser.verificationErrors)
+  }
+
+  /** Another address gets its own code, but switching addresses does not restore attempts. */
+  @Test
+  fun shouldKeepAttemptsWhenClaimingAnotherAddress() {
+    val user = claimWithWrongAttempt("shouldkeepattemptswhenclaimingfirst@example.com")
+    val expiresAt = user.verificationExpiresAt
+    val otherAddress = "shouldkeepattemptswhenclaimingsecond@example.com"
+    localUserService.claimUnverifiedUser(user, otherAddress, STRONG_PASSWORD, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(otherAddress, persistedUser.unverifiedMailAddress)
+    Assertions.assertEquals(1, persistedUser.verificationErrors)
+    Assertions.assertEquals(expiresAt, persistedUser.verificationExpiresAt)
+    Assertions.assertEquals(
+        "%06d".format(persistedUser.verificationCode), mailService.data.last()["code"])
+  }
+
+  @Test
+  fun shouldKeepCodeWhenChangingToSameAddressAgain() {
+    val mailAddress = "shouldkeepcodewhenchangingtosameaddressagain@example.com"
+    val user =
+        localUserService.initiateMailVerification(
+            userRepository.save(localAccountUser("shouldkeepcodewhenchangingfrom@example.com")),
+            mailAddress,
+            STRONG_PASSWORD,
+            Locale.ENGLISH)
+    val pendingUser = withWrongAttempt(user)
+    val code = pendingUser.verificationCode
+    val expiresAt = pendingUser.verificationExpiresAt
+    localUserService.initiateMailVerification(
+        pendingUser, mailAddress, STRONG_PASSWORD, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(code, persistedUser.verificationCode)
+    Assertions.assertEquals(1, persistedUser.verificationErrors)
+    Assertions.assertEquals(expiresAt, persistedUser.verificationExpiresAt)
+  }
+
+  @Test
+  fun shouldNotReplaceRecentlyLockedCodeOnClaim() {
+    val mailAddress = "shouldnotreplacerecentlylockedcodeonclaim@example.com"
+    val user = lockedMailVerificationUser(mailAddress, 10)
+    assertNoMailWhileLocked(user) {
+      localUserService.claimUnverifiedUser(user, mailAddress, STRONG_PASSWORD, Locale.ENGLISH)
+    }
+  }
+
+  @Test
+  fun shouldNotRestartRecentlyLockedMailVerification() {
+    val user = lockedMailVerificationUser("shouldnotrestartrecentlylocked@example.com", 10)
+    assertNoMailWhileLocked(user) { localUserService.restartVerification(user, Locale.ENGLISH) }
+  }
+
+  @Test
+  fun shouldRestartLockedMailVerificationLater() {
+    val mailAddress = "shouldrestartlockedlater@example.com"
+    val user = lockedMailVerificationUser(mailAddress, 120)
+    val previousExpiresAt = user.verificationExpiresAt!!
+    localUserService.restartVerification(user, Locale.ENGLISH)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(0, persistedUser.verificationErrors)
+    Assertions.assertEquals(mailAddress, persistedUser.unverifiedMailAddress)
+    Assertions.assertTrue(persistedUser.verificationExpiresAt!! > previousExpiresAt)
+    Assertions.assertEquals(
+        "%06d".format(persistedUser.verificationCode), mailService.data.last()["code"])
+  }
+
   /** Attempts made at the same time are each counted, so together they cannot exceed the limit. */
   @Test
   fun shouldCountConcurrentVerificationAttempts() {
@@ -418,6 +570,60 @@ class LocalUserServiceTests {
     } finally {
       executor.shutdownNow()
     }
+  }
+
+  /** A user whose reset code was issued [minutesAgo] and has no attempts left. */
+  private fun lockedPasswordResetUser(mailAddress: String, minutesAgo: Long): User {
+    val issuedAt = Instant.now().minus(minutesAgo, ChronoUnit.MINUTES)
+    val user =
+        userRepository.save(
+            User(
+                mailAddress = mailAddress,
+                password = passwordEncoder.encode(STRONG_PASSWORD),
+                verificationCode = 123456,
+                verificationErrors = VERIFICATION_MAX_ERRORS,
+                verificationExpiresAt =
+                    issuedAt.plus(VERIFICATION_VALIDITY_HOURS, ChronoUnit.HOURS)))
+    return userRepository.findByIdOrNull(user.id!!)!!
+  }
+
+  /** Claims [mailAddress] for a new account and makes one wrong attempt at the code. */
+  private fun claimWithWrongAttempt(mailAddress: String): User =
+      withWrongAttempt(
+          localUserService.claimUnverifiedUser(
+              userRepository.save(User()), mailAddress, STRONG_PASSWORD, Locale.ENGLISH))
+
+  private fun withWrongAttempt(user: User): User {
+    assertThrows<InvalidVerificationCodeException> {
+      localUserService.completeMailVerification(user, (user.verificationCode!! + 1) % 1_000_000)
+    }
+    return userRepository.findByIdOrNull(user.id!!)!!
+  }
+
+  /** A user whose mail verification code was issued [minutesAgo] and has no attempts left. */
+  private fun lockedMailVerificationUser(unverifiedMailAddress: String, minutesAgo: Long): User {
+    val issuedAt = Instant.now().minus(minutesAgo, ChronoUnit.MINUTES)
+    val user =
+        userRepository.save(
+            User(
+                unverifiedMailAddress = unverifiedMailAddress,
+                verificationCode = 123456,
+                verificationErrors = VERIFICATION_MAX_ERRORS,
+                verificationExpiresAt =
+                    issuedAt.plus(VERIFICATION_VALIDITY_HOURS, ChronoUnit.HOURS)))
+    return userRepository.findByIdOrNull(user.id!!)!!
+  }
+
+  private fun assertNoMailWhileLocked(user: User, request: () -> Unit) {
+    val mailCount = mailService.data.size
+    val code = user.verificationCode
+    val expiresAt = user.verificationExpiresAt
+    assertThrows<MailAddressTemporarilyBlockedException> { request() }
+    Assertions.assertEquals(mailCount, mailService.data.size)
+    val persistedUser = userRepository.findByIdOrNull(user.id!!)!!
+    Assertions.assertEquals(code, persistedUser.verificationCode)
+    Assertions.assertEquals(VERIFICATION_MAX_ERRORS, persistedUser.verificationErrors)
+    Assertions.assertEquals(expiresAt, persistedUser.verificationExpiresAt)
   }
 
   private fun localAccountUser(mailAddress: String) =

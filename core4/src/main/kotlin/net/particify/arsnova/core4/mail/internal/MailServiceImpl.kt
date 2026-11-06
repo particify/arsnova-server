@@ -12,9 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.common.ServiceProperties
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.MailService
 import net.particify.arsnova.core4.mail.config.MailProperties
-import net.particify.arsnova.core4.mail.exception.MailAddressTemporarilyBlockedException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException

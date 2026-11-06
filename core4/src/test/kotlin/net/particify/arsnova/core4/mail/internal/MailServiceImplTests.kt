@@ -10,8 +10,8 @@ import java.util.Locale
 import java.util.Properties
 import net.particify.arsnova.core4.common.ServiceProperties
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.config.MailProperties
-import net.particify.arsnova.core4.mail.exception.MailAddressTemporarilyBlockedException
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow

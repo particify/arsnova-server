@@ -12,6 +12,7 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 import net.particify.arsnova.core4.common.exception.AccessDeniedException
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.MailService
 import net.particify.arsnova.core4.user.LocalAccountPolicy
 import net.particify.arsnova.core4.user.LocalUserService
@@ -33,6 +34,8 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 
 const val VERIFICATION_VALIDITY_HOURS = 48L
+/** How long after its issue a code without attempts left is replaced on request. */
+const val VERIFICATION_LOCKED_REISSUE_HOURS = 1L
 const val VERIFICATION_MAX_ERRORS = 10
 const val VERIFICATION_CODE_LENGTH = 6
 
@@ -67,8 +70,7 @@ class LocalUserServiceImpl(
     }
     checkNewPassword(user, password, mailAddress)
     val encodedPassword = encodePassword(password)
-    initiateVerification(user)
-    user.unverifiedMailAddress = mailAddress
+    prepareVerification(user, mailAddress)
     user.password = encodedPassword
     val persistedUser = userRepository.save(user)
     val template = determineMailVerificationTemplate(user)
@@ -91,8 +93,7 @@ class LocalUserServiceImpl(
     if (!passwordEncoder.matches(password, user.password)) {
       throw InvalidInputException("Incorrect password")
     }
-    initiateVerification(user)
-    user.unverifiedMailAddress = mailAddress
+    prepareVerification(user, mailAddress)
     val persistedUser = userRepository.save(user)
     sendVerificationMail(persistedUser, "mail-verification", locale)
     return persistedUser
@@ -178,10 +179,51 @@ class LocalUserServiceImpl(
   }
 
   private fun initiatePasswordVerification(user: User, template: String, locale: Locale): User {
-    initiateVerification(user)
-    val persistedUser = userRepository.save(user)
+    val persistedUser = if (prepareVerification(user, null)) userRepository.save(user) else user
     sendPasswordMail(persistedUser, template, locale)
     return persistedUser
+  }
+
+  /**
+   * Prepares the code to be mailed for verifying [unverifiedMailAddress], or for setting a password
+   * if it is null, and returns whether [user] has changed.
+   *
+   * A valid code for the same purpose is kept, so that a new request does not reset the attempts
+   * made with it. A valid code for another purpose is replaced, keeping its attempts and expiry, so
+   * that switching purposes or addresses does not reset them either. A code for a password clears
+   * any pending mail address.
+   */
+  private fun prepareVerification(user: User, unverifiedMailAddress: String?): Boolean {
+    val pendingCodeUsable = hasUsableVerification(user)
+    if (pendingCodeUsable && user.unverifiedMailAddress == unverifiedMailAddress?.lowercase()) {
+      return false
+    }
+    if (pendingCodeUsable) {
+      user.verificationCode = generateNumericCode()
+    } else {
+      initiateVerification(user)
+    }
+    user.unverifiedMailAddress = unverifiedMailAddress
+    return true
+  }
+
+  /**
+   * A code without attempts left is replaced once it is old enough. Until then a request for a code
+   * is refused like a mail during the cooldown, so that the response does not reveal the attempts.
+   */
+  private fun hasUsableVerification(user: User): Boolean {
+    val expiresAt = user.verificationExpiresAt ?: return false
+    if (user.verificationCode == null || Instant.now() >= expiresAt) {
+      return false
+    }
+    if (user.verificationErrors!! < VERIFICATION_MAX_ERRORS) {
+      return true
+    }
+    val issuedAt = expiresAt.minus(VERIFICATION_VALIDITY_HOURS, ChronoUnit.HOURS)
+    if (Instant.now() < issuedAt.plus(VERIFICATION_LOCKED_REISSUE_HOURS, ChronoUnit.HOURS)) {
+      throw MailAddressTemporarilyBlockedException()
+    }
+    return false
   }
 
   private fun sendPasswordMail(user: User, template: String, locale: Locale) {
@@ -318,10 +360,7 @@ class LocalUserServiceImpl(
     if (user.unverifiedMailAddress == null || expiresAt == null) {
       throw InvalidUserStateException("Mail verification not initiated", user.id!!)
     }
-    if (Instant.now() > expiresAt) {
-      user.verificationErrors = 0
-      user.verificationCode = generateNumericCode()
-      user.verificationExpiresAt = Instant.now().plus(VERIFICATION_VALIDITY_HOURS, ChronoUnit.HOURS)
+    if (prepareVerification(user, user.unverifiedMailAddress)) {
       userRepository.save(user)
     }
     val template = determineMailVerificationTemplate(user)

@@ -44,10 +44,12 @@ class RecordingMailService : MailService {
   override val configured = true
   val recipients = mutableListOf<String>()
   val templates = mutableListOf<String>()
+  val data = mutableListOf<Map<String, Any>>()
 
   override fun sendMail(address: String, template: String, data: Map<String, Any>, locale: Locale) {
     recipients.add(address)
     templates.add(template)
+    this.data.add(data)
   }
 }
 

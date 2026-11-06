@@ -6,6 +6,7 @@ package net.particify.arsnova.core4.mail.exception
 import graphql.GraphQLError
 import graphql.GraphqlErrorBuilder
 import graphql.schema.DataFetchingEnvironment
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter
 import org.springframework.graphql.execution.ErrorType
 import org.springframework.stereotype.Component
