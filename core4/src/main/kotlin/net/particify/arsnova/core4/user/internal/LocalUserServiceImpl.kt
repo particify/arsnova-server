@@ -70,11 +70,14 @@ class LocalUserServiceImpl(
     }
     checkNewPassword(user, password, mailAddress)
     val encodedPassword = encodePassword(password)
-    prepareVerification(user, mailAddress)
-    user.password = encodedPassword
-    val persistedUser = userRepository.save(user)
-    val template = determineMailVerificationTemplate(user)
-    sendVerificationMail(persistedUser, template, locale)
+    var persistedUser = user
+    val template = determineMailVerificationTemplate(user, mailAddress)
+    mailService.sendMail(mailAddress.lowercase(), template, locale) {
+      prepareVerification(user, mailAddress)
+      user.password = encodedPassword
+      persistedUser = userRepository.save(user)
+      verificationMailData(persistedUser)
+    }
     return persistedUser
   }
 
@@ -93,13 +96,17 @@ class LocalUserServiceImpl(
     if (!passwordEncoder.matches(password, user.password)) {
       throw InvalidInputException("Incorrect password")
     }
-    prepareVerification(user, mailAddress)
-    val persistedUser = userRepository.save(user)
-    sendVerificationMail(persistedUser, "mail-verification", locale)
+    var persistedUser = user
+    mailService.sendMail(mailAddress.lowercase(), "mail-verification", locale) {
+      if (prepareVerification(user, mailAddress)) {
+        persistedUser = userRepository.save(user)
+      }
+      verificationMailData(persistedUser)
+    }
     return persistedUser
   }
 
-  private fun sendVerificationMail(user: User, template: String, locale: Locale) {
+  private fun verificationMailData(user: User): Map<String, Any> {
     val code = toFixedLength(user.verificationCode!!)
     val verificationUri =
         MessageFormat.format(
@@ -107,8 +114,7 @@ class LocalUserServiceImpl(
             user.id,
             code,
             user.verificationExpiresAt?.epochSecond.toString())
-    val templateData = mapOf("code" to code, "verificationUri" to verificationUri)
-    mailService.sendMail(user.unverifiedMailAddress!!, template, templateData, locale)
+    return mapOf("code" to code, "verificationUri" to verificationUri)
   }
 
   override fun inviteUser(
@@ -122,21 +128,26 @@ class LocalUserServiceImpl(
     checkAccountCreationAllowed(inviter)
     checkLocalAccountsEnabled()
     checkInvitedMailAddressAllowed(inviter, mailAddress)
-    val invitee = userService.createAccount()
-    initiateVerification(invitee)
-    invitee.unverifiedMailAddress = mailAddress
-    val persistedInvitee = userRepository.save(invitee)
+    var persistedInvitee: User? = null
+    mailService.sendMail(mailAddress.lowercase(), template, locale) {
+      val invitee = userService.createAccount()
+      prepareVerification(invitee, mailAddress)
+      val savedInvitee = userRepository.save(invitee)
+      persistedInvitee = savedInvitee
+      data.plus(invitationMailData(inviter, savedInvitee))
+    }
+    return checkNotNull(persistedInvitee)
+  }
+
+  private fun invitationMailData(inviter: User, invitee: User): Map<String, Any> {
     val code = toFixedLength(invitee.verificationCode!!)
     val invitationUri =
         MessageFormat.format(
             invitationUriPattern,
             invitee.id,
             code,
-            persistedInvitee.verificationExpiresAt?.epochSecond.toString())
-    val templateData =
-        data.plus(mapOf("code" to code, "inviter" to inviter, "invitationUri" to invitationUri))
-    mailService.sendMail(persistedInvitee.unverifiedMailAddress!!, template, templateData, locale)
-    return persistedInvitee
+            invitee.verificationExpiresAt?.epochSecond.toString())
+    return mapOf("code" to code, "inviter" to inviter, "invitationUri" to invitationUri)
   }
 
   fun completeMailVerification(user: User, verificationCode: Int, password: String? = null): User {
@@ -179,8 +190,13 @@ class LocalUserServiceImpl(
   }
 
   private fun initiatePasswordVerification(user: User, template: String, locale: Locale): User {
-    val persistedUser = if (prepareVerification(user, null)) userRepository.save(user) else user
-    sendPasswordMail(persistedUser, template, locale)
+    var persistedUser = user
+    mailService.sendMail(user.mailAddress!!, template, locale) {
+      if (prepareVerification(user, null)) {
+        persistedUser = userRepository.save(user)
+      }
+      passwordMailData(persistedUser)
+    }
     return persistedUser
   }
 
@@ -226,11 +242,10 @@ class LocalUserServiceImpl(
     return false
   }
 
-  private fun sendPasswordMail(user: User, template: String, locale: Locale) {
+  private fun passwordMailData(user: User): Map<String, Any> {
     val code = toFixedLength(user.verificationCode!!)
     val passwordResetUri = MessageFormat.format(passwordResetUriPattern, user.mailAddress!!)
-    val templateData = mapOf("code" to code, "passwordResetUri" to passwordResetUri)
-    mailService.sendMail(user.mailAddress!!, template, templateData, locale)
+    return mapOf("code" to code, "passwordResetUri" to passwordResetUri)
   }
 
   fun completePasswordReset(user: User, password: String, verificationCode: Int): User {
@@ -360,17 +375,19 @@ class LocalUserServiceImpl(
     if (user.unverifiedMailAddress == null || expiresAt == null) {
       throw InvalidUserStateException("Mail verification not initiated", user.id!!)
     }
-    if (prepareVerification(user, user.unverifiedMailAddress)) {
-      userRepository.save(user)
+    val mailAddress = user.unverifiedMailAddress!!
+    val template = determineMailVerificationTemplate(user, mailAddress)
+    mailService.sendMail(mailAddress, template, locale) {
+      val persistedUser =
+          if (prepareVerification(user, mailAddress)) userRepository.save(user) else user
+      verificationMailData(persistedUser)
     }
-    val template = determineMailVerificationTemplate(user)
-    sendVerificationMail(user, template, locale)
     return true
   }
 
-  private fun determineMailVerificationTemplate(user: User): String {
+  private fun determineMailVerificationTemplate(user: User, mailAddress: String): String {
     return if (user.mailAddress != null) "mail-verification"
-    else if (userRepository.existsByMailAddress(user.unverifiedMailAddress!!)) "welcome-back"
+    else if (userRepository.existsByMailAddress(mailAddress.lowercase())) "welcome-back"
     else "welcome-verification"
   }
 

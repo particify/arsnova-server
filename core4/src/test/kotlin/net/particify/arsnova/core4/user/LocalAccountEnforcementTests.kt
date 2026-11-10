@@ -6,8 +6,10 @@ package net.particify.arsnova.core4.user
 import jakarta.validation.ConstraintViolationException
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import net.particify.arsnova.core4.TestcontainersConfiguration
 import net.particify.arsnova.core4.common.exception.AccessDeniedException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.MailService
 import net.particify.arsnova.core4.user.exception.AccountCreationNotAllowedException
 import net.particify.arsnova.core4.user.exception.MailAddressNotAllowedException
@@ -40,16 +42,27 @@ private const val PASSWORD = "not-a-real-password"
 private const val INVITATION_TEMPLATE = "admin-invitation-verification"
 private const val ROOM_INVITATION_TEMPLATE = "invitation-verification"
 
+/** Records the mails instead of sending them, and refuses the addresses in [blockedAddresses]. */
 class RecordingMailService : MailService {
   override val configured = true
   val recipients = mutableListOf<String>()
   val templates = mutableListOf<String>()
   val data = mutableListOf<Map<String, Any>>()
+  val blockedAddresses: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-  override fun sendMail(address: String, template: String, data: Map<String, Any>, locale: Locale) {
+  override fun sendMail(
+      address: String,
+      template: String,
+      locale: Locale,
+      data: () -> Map<String, Any>
+  ) {
+    if (address.lowercase() in blockedAddresses) {
+      throw MailAddressTemporarilyBlockedException()
+    }
+    val templateData = data()
     recipients.add(address)
     templates.add(template)
-    this.data.add(data)
+    this.data.add(templateData)
   }
 }
 

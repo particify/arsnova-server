@@ -79,6 +79,27 @@ class MailServiceImplTests {
   }
 
   @Test
+  fun shouldNotSupplyDataForBlockedAddress() {
+    mailService.sendMail("supplied@example.com", TEMPLATE, mapOf(), Locale.ENGLISH)
+    var supplied = false
+    assertThrows<MailAddressTemporarilyBlockedException> {
+      mailService.sendMail("supplied@example.com", TEMPLATE, Locale.ENGLISH) {
+        supplied = true
+        mapOf()
+      }
+    }
+    Assertions.assertFalse(supplied)
+  }
+
+  @Test
+  fun shouldNotSendIfDataCannotBeSupplied() {
+    assertThrows<IllegalStateException> {
+      mailService.sendMail("unsupplied@example.com", TEMPLATE, Locale.ENGLISH) { error("No data") }
+    }
+    Mockito.verify(mailSender, Mockito.never()).send(Mockito.any(MimeMessage::class.java))
+  }
+
+  @Test
   fun shouldSendFromBareAddressWithoutSenderName() {
     createMailService(MailProperties(senderAddress = "sender@example.com", host = "localhost"))
         .sendMail("recipient@example.com", TEMPLATE, mapOf(), Locale.ENGLISH)
