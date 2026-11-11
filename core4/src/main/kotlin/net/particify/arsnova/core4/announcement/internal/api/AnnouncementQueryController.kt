@@ -33,6 +33,7 @@ class AnnouncementQueryController(
     private val textRenderingService: TextRenderingService
 ) {
   @QueryMapping
+  @PreAuthorize("hasPermission(#roomId, 'Room', 'read')")
   fun announcementsByRoomId(
       @Argument roomId: UUID,
       subrange: ScrollSubrange
@@ -49,11 +50,7 @@ class AnnouncementQueryController(
     return announcementsByUserId(user.id, subrange)
   }
 
-  @QueryMapping
-  fun announcementsByUserId(
-      @Argument userId: UUID,
-      subrange: ScrollSubrange
-  ): Window<Announcement> {
+  private fun announcementsByUserId(userId: UUID, subrange: ScrollSubrange): Window<Announcement> {
     val memberships = membershipService.findByUserId(userId, ScrollPosition.offset())
     val roomIds = memberships.map { it.room?.id!! }.toSet()
     val announcements =
