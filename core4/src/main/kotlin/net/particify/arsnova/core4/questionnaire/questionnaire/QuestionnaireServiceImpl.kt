@@ -227,7 +227,7 @@ class QuestionnaireServiceImpl(
   }
 
   @Transactional
-  fun resetAnswerResultsByQuestionnaireId(id: UUID): Boolean {
+  fun resetAnswerResultsByQuestionnaireId(id: UUID): List<Content> {
     val questionnaire =
         questionnaireRepository.findByIdOrNull(id) ?: throw QuestionnaireNotFoundException(id)
     questionnaire.requireRoomId()
@@ -238,7 +238,7 @@ class QuestionnaireServiceImpl(
     questionnaireRepository.save(questionnaire)
     contents.forEach { roundServiceImpl.resetRounds(it) }
     questionnaireEventPublisher.publishQuestionnaireUpdated(id)
-    return true
+    return contents.toList()
   }
 
   @Deprecated(

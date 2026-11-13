@@ -265,6 +265,80 @@ class QuestionnaireResultsResetTests {
     Assertions.assertEquals(listOf(ErrorType.NOT_FOUND), response.errors.map { it.errorType })
   }
 
+  private fun executeMutation(document: String): Map<String, Any?> {
+    val response = graphQlService.executeAsCurrentUser(document)
+    Assertions.assertTrue(response.errors.isEmpty(), response.errors.toString())
+    return response.getData<Map<String, Any?>>()!!
+  }
+
+  private fun assertReset(content: Content, returned: Map<*, *>) {
+    Assertions.assertEquals(content.id.toString(), returned["id"])
+    val round = returned["activeRound"] as Map<*, *>
+    Assertions.assertEquals(currentRoundId(content).toString(), round["id"])
+    Assertions.assertEquals(1, round["roundNo"])
+    Assertions.assertEquals(false, returned["hasAnswers"])
+  }
+
+  @Test
+  fun shouldReturnTheContentWithItsFreshRoundWhenDeletingItsAnswers() {
+    val content = releasedContent()
+    answer(content)
+
+    val data =
+        executeMutation(
+            """
+            mutation {
+              deleteQuestionnaireAnswersByContentId(contentId: "${content.id}") {
+                id
+                activeRound {
+                  id
+                  roundNo
+                }
+                hasAnswers
+              }
+            }
+            """
+                .trimIndent())
+
+    assertReset(content, data.getValue("deleteQuestionnaireAnswersByContentId") as Map<*, *>)
+  }
+
+  @Test
+  fun shouldReturnTheContentsWithTheirFreshRoundsInOrderWhenResettingTheResults() {
+    val first = releasedContent()
+    val questionnaireId = first.questionnaire!!.id!!
+    val second =
+        contentService.create(
+            questionnaireId,
+            "Second choice content",
+            ChoiceContentFormatData(listOf("A", "B"), listOf(0), false),
+            null,
+            true,
+            null)
+    answer(first)
+
+    val data =
+        executeMutation(
+            """
+            mutation {
+              resetQuestionnaireResults(id: "$questionnaireId") {
+                id
+                activeRound {
+                  id
+                  roundNo
+                }
+                hasAnswers
+              }
+            }
+            """
+                .trimIndent())
+
+    val returned = data.getValue("resetQuestionnaireResults") as List<*>
+    Assertions.assertEquals(2, returned.size)
+    assertReset(first, returned[0] as Map<*, *>)
+    assertReset(second, returned[1] as Map<*, *>)
+  }
+
   private fun choiceStatsSubscription(content: Content) =
       """
       subscription {

@@ -132,6 +132,80 @@ class SubscriptionDeliveryTests {
     Assertions.assertEquals(content.id.toString(), update["id"])
   }
 
+  private fun subscribeToContentRounds(questionnaireId: UUID): Flux<Map<*, *>> =
+      subscribe(
+              """
+              subscription {
+                questionnaireContentUpdated(questionnaireId: "$questionnaireId") {
+                  id
+                  activeRound {
+                    id
+                    roundNo
+                    closed
+                  }
+                }
+              }
+              """
+                  .trimIndent())
+          .map { it.getValue("questionnaireContentUpdated") as Map<*, *> }
+
+  private fun startNewRound(content: Content): Map<*, *> {
+    val response =
+        graphQlService.executeAsCurrentUser(
+            """
+            mutation {
+              startQuestionnaireContentRound(contentId: "${content.id}") {
+                id
+              }
+            }
+            """
+                .trimIndent())
+    Assertions.assertTrue(response.errors.isEmpty(), response.errors.toString())
+    return response.getData<Map<String, Map<*, *>>>()!!.getValue("startQuestionnaireContentRound")
+  }
+
+  private fun activeRoundOf(update: Map<*, *>) = update["activeRound"] as Map<*, *>
+
+  @Test
+  fun shouldDeliverTheContentWithANewRoundToTheOwner() {
+    val content = presentedContent()
+    val updates =
+        subscribeToContentRounds(content.questionnaire!!.id!!)
+            .filter { activeRoundOf(it)["roundNo"] == 2 }
+            .next()
+            .toFuture()
+
+    val round = startNewRound(content)
+
+    val update = updates.get(DELIVERY_TIMEOUT.toSeconds(), TimeUnit.SECONDS)!!
+    Assertions.assertEquals(content.id.toString(), update["id"])
+    Assertions.assertEquals(round["id"], activeRoundOf(update)["id"])
+  }
+
+  @Test
+  fun shouldDeliverThePreviouslyPresentedContentWithItsRoundClosedToTheOwner() {
+    val presented = presentedContent()
+    val next =
+        contentService.create(
+            presented.questionnaire!!.id!!,
+            "Next choice content",
+            ChoiceContentFormatData(listOf("A", "B"), listOf(0), false),
+            null,
+            true,
+            null)
+    val updates =
+        subscribeToContentRounds(presented.questionnaire!!.id!!)
+            .filter { it["id"] == presented.id.toString() }
+            .next()
+            .toFuture()
+
+    startNewRound(next)
+
+    val update = updates.get(DELIVERY_TIMEOUT.toSeconds(), TimeUnit.SECONDS)!!
+    Assertions.assertEquals(presented.activeRound!!.id.toString(), activeRoundOf(update)["id"])
+    Assertions.assertEquals(true, activeRoundOf(update)["closed"])
+  }
+
   @Test
   fun shouldDeliverUnpublishedRoundStatsToTheOwner() {
     val content = presentedContent()

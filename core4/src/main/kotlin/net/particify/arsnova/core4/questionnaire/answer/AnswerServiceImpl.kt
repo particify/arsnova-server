@@ -189,11 +189,11 @@ class AnswerServiceImpl(
 
   /** Deleting the answers starts the content over, so its rounds go with them. */
   @Transactional
-  fun deleteByContentId(contentId: UUID): Boolean {
+  fun deleteByContentId(contentId: UUID): Content {
     val content =
         contentServiceImpl.findByIdOrNull(contentId) ?: throw ContentNotFoundException(contentId)
     roundService.resetRounds(content)
-    return true
+    return content
   }
 
   @Transactional
