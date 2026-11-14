@@ -32,6 +32,20 @@ routes:
       - /api/*
     enable_websocket: true
     upstream_id: core-v4
+  - id: core-v4-content-import
+    uri: /api/questionnaire/*/contents-import
+    upstream_id: core-v4
+    plugins:
+      client-control:
+        # About a hundred contents.
+        max_body_size: 1048576
+  - id: core-v4-graphql
+    uri: /api/graphql
+    upstream_id: core-v4
+    plugins:
+      client-control:
+        # Twice the largest content a single mutation can carry.
+        max_body_size: 65536
   - id: core-v3-room
     uris:
       - /api/room/*/answer/*
