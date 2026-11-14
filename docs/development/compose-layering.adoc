@@ -85,3 +85,18 @@ Shared files are reached through committed symlinks,
 which `package-production` dereferences when it builds the archive.
 It also checks that every relative bind source in a packaged compose file exists in the archive,
 except for the files `particifyctl` generates.
+
+== Security
+
+How the Compose setup implements link:security.adoc[]:
+
+* Only the gateway publishes ports, on `PORT` and `HTTPS_PORT`.
+  A shared or production file publishes nothing else;
+  ports for development tools are published in `devcontainer.*` files only.
+* `particifyctl` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env`
+  when they are absent, and restricts `.env` and `local.env`, which hold them, to their owner.
+* The gateway's configuration is generated from `provided/` by `particifyctl update-gateway`,
+  and APISIX runs as a data plane reading it as a file, without an administration API.
+* Services which only the migration of a version 3 installation needs are behind the `v3-migration`
+  profile in `production.v3-migration.compose.yaml`,
+  so an installation which does not migrate does not run them at all.

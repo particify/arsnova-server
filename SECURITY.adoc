@@ -1,0 +1,31 @@
+= Security policy
+
+ARSnova is developed by Particify GmbH,
+so Particify's
+https://www.particify.de/security/vdp/[vulnerability disclosure policy] applies to it.
+This document summarizes what that policy means for reports about ARSnova;
+where the two differ, the policy takes precedence.
+
+== Reporting a vulnerability
+
+Report vulnerabilities by mail to security@particify.de,
+rather than through the public issue tracker.
+Include as much detail as you can: the affected version or commit, the steps to reproduce,
+and the impact you observed.
+Reports about the web client are welcome at the same address.
+
+We respond promptly, work with you to validate the report,
+and keep you informed while a fix is being prepared.
+Please allow at least 90 days from your report before disclosing it publicly.
+The policy also sets out the rules for testing and the safe harbor it grants, so read it before you
+start.
+
+== Supported versions
+
+Security fixes are provided for the latest released major version, which is currently version 3.
+Reports about the development state on `master` are welcome as well.
+
+== Further reading
+
+The threat model and the security measures built into ARSnova are described in
+link:docs/development/security.adoc[].

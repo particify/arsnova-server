@@ -1,0 +1,129 @@
+= Security
+
+This document describes what ARSnova protects, against whom, and under which assumptions,
+together with the measures which follow from that and the alternatives which were rejected.
+It is independent of the runtime the containers are operated on:
+how the Docker Compose setup implements it is described in link:compose-layering.adoc[],
+authentication in link:authentication.adoc[],
+and how to report a vulnerability in link:../../SECURITY.adoc[].
+
+== Assets
+
+Content and accounts::
+Q&A posts, answers and room content, which participants often contribute anonymously,
+and accounts with their mail addresses and password hashes.
+Secrets of an installation::
+`JWT_SECRET` signs every session token, so whoever holds it can act as any user.
+Further secrets are `CHALLENGE_SECRET`, the TLS private keys, the signing keys for SAML,
+and the credentials of the databases and the message broker.
+Availability during an event::
+A room is typically used by a whole audience at the same time,
+so an outage hits everyone at the one moment the installation is needed.
+
+== Trust boundaries
+
+Internet and gateway::
+The gateway is the only component reachable from outside.
+Every request, including those for the web client, passes through it.
+Gateway and services::
+The services rely on the forwarded headers the gateway sets.
+It replaces `X-Forwarded-Proto` and `X-Forwarded-Port` with its own view of the request
+rather than passing on what a client sent.
+Services and their backing services::
+The databases and the message broker are reachable only from inside the installation.
+core4 and external parties::
+core4 talks to identity providers over SAML and OpenID Connect,
+and to directory and mail servers.
+Containers and host::
+Whoever controls the host or its container engine controls the installation.
+
+== Assumptions
+
+* The operator and the host are trusted.
+* The external parties an operator configures are trusted:
+  every URL core4 fetches comes from its configuration, see <<outbound-requests>>.
+* The containers of an installation trust each other.
+
+== Threats
+
+Anonymous clients::
+Can reach everything the gateway routes.
+Endpoints which work without an account are protected by a proof of work and login throttling,
+see link:authentication.adoc[].
+Authenticated users::
+Can try to act beyond their role.
+Access to a room is decided by the role in it -- owner, editor, moderator or participant --
+and checked for each operation.
+Third-party sites::
+Can try to embed the application to trick users into actions, see <<framing>>.
+Network attackers::
+Are kept out by TLS, terminated by the gateway or by a proxy in front of it.
+Without either, an installation serves plain HTTP.
+Dependencies::
+Can change underneath a release, see <<dependencies>>.
+
+Not addressed by ARSnova itself:
+
+* Volumetric denial of service, which has to be handled by the infrastructure in front of it.
+* A compromised host or container engine.
+* A compromised external party, such as an identity provider.
+
+== Measures
+
+=== Single entry point
+
+Only the gateway accepts connections from outside.
+It runs Apache APISIX from a static configuration file,
+so there is no administration API to protect, and it does not reveal its version.
+
+The version 3 core and the websocket service accept the session tokens core4 issues.
+Requests concerning a room are additionally authorized by core4 before the gateway forwards them to
+the version 3 core, and the websocket service asks core4 about room access as well.
+
+core4's management endpoints are reached through the gateway too.
+`health` is public, `info`, `metrics` and `prometheus` require the `ADMIN` or `OBSERVABILITY` role,
+and every other endpoint requires `ADMIN`.
+They are not blocked at the gateway, so that monitoring can use them from outside with the
+`OBSERVABILITY` role.
+
+=== Secrets
+
+`JWT_SECRET` and `CHALLENGE_SECRET` are generated for each installation rather than shipped,
+so no two installations share one.
+They are generated only when absent and never rotated automatically,
+because changing `JWT_SECRET` invalidates every session.
+
+[#outbound-requests]
+=== Outbound requests
+
+core4 fetches identity provider metadata, OpenID Connect discovery documents and key sets,
+and calls directory and mail servers.
+Every target comes from the operator's configuration.
+
+A change which makes a service fetch a URL taken from API input has to restrict the target to what
+the configuration allows, so that the service cannot be made to request an arbitrary host.
+
+[#framing]
+=== Framing
+
+Which sites may embed the application is restricted with the `frame-ancestors` directive of a
+`Content-Security-Policy` header, configured with `CSP_FRAME_ANCESTORS`.
+`X-Frame-Options` is not used:
+it can allow only the application's own origin,
+whereas an installation embedded in another site has to allow that site's origin.
+
+=== Rate limiting
+
+Requests are not limited per client address.
+A lecture hall often reaches an installation from a single address behind network address
+translation, so such a limit would throttle a whole audience at once.
+Login attempts are limited per username instead, see link:authentication.adoc[].
+
+[#dependencies]
+=== Dependencies
+
+Images of third-party services are pinned by digest,
+so a release runs exactly the images it was tested with.
+The one exception are the databases of the version 3 services during a migration,
+whose version the operator pins to match the existing data.
+Renovate proposes updates of the digests.
