@@ -105,6 +105,9 @@ How the Compose setup implements link:security.adoc[]:
   The container sees only the mounted files, so the directory's mode does not affect it.
 * Every production service runs with `no-new-privileges`,
   set in the `production.*` files because the development containers rely on `sudo`.
+* Logging is left to the engine's configuration:
+  a `logging` setting in a compose file would override a driver an operator chose for the whole
+  host, and Podman does not support Docker's `local` driver.
 * The gateway's configuration is generated from `provided/` by `particifyctl update-gateway`,
   and APISIX runs as a data plane reading it as a file, without an administration API.
 * Services which only the migration of a version 3 installation needs are behind the `v3-migration`

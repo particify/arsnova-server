@@ -60,6 +60,10 @@ Run `particifyctl` as the user owning the directory, or as root.
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
 . Run `./particifyctl compose down` stop and remove the containers.
 
+The release leaves the logging of the containers to the engine's configuration.
+Docker's default `json-file` driver does not rotate its logs, so configure rotation there,
+for example with `log-opts` in Docker's `daemon.json`, or the logs grow until the disk is full.
+
 === Configuration
 
 The default configuration can be adjusted via environment variables.
