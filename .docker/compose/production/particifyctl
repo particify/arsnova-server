@@ -324,16 +324,24 @@ ${alias_hosts}    priority: 100
       global_plugins="$global_plugins            X-Forwarded-Proto: \"https\"
 "
     fi
+    response_headers="            X-Content-Type-Options: nosniff
+"
+    if [ -n "$keys" ] || [ -n "$external_tls" ]; then
+      # The services send the same value; this extends it to the web client's responses.
+      response_headers="$response_headers            Strict-Transport-Security: \"max-age=31536000; includeSubDomains\"
+"
+    fi
     if [ -n "$csp_frame_ancestors" ]; then
       # The header goes on every response rather than only on the documents which can be framed.
       # An installation embedding the application in an LMS has to list the LMS origins here, or
       # the launch is blocked.
-      global_plugins="$global_plugins      response-rewrite:
-        headers:
-          set:
-            Content-Security-Policy: \"frame-ancestors $csp_frame_ancestors\"
+      response_headers="$response_headers            Content-Security-Policy: \"frame-ancestors $csp_frame_ancestors\"
 "
     fi
+    global_plugins="$global_plugins      response-rewrite:
+        headers:
+          set:
+$response_headers"
 
     # A truncated file takes down all routing rather than just TLS, so build it aside first.
     {
