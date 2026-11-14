@@ -30,7 +30,7 @@ The services rely on the forwarded headers the gateway sets.
 It replaces `X-Forwarded-Proto` and `X-Forwarded-Port` with its own view of the request
 rather than passing on what a client sent.
 Services and their backing services::
-The databases and the message broker are reachable only from inside the installation.
+Each database and the message broker are reachable only from the services using them.
 core4 and external parties::
 core4 talks to identity providers over SAML and OpenID Connect,
 and to directory and mail servers.
@@ -42,7 +42,7 @@ Whoever controls the host or its container engine controls the installation.
 * The operator and the host are trusted.
 * The external parties an operator configures are trusted:
   every URL core4 fetches comes from its configuration, see <<outbound-requests>>.
-* The containers of an installation trust each other.
+* A service trusts the services it shares a network with, see <<network-separation>>.
 
 == Threats
 
@@ -59,6 +59,8 @@ Can try to embed the application to trick users into actions, see <<framing>>.
 Network attackers::
 Are kept out by TLS, terminated by the gateway or by a proxy in front of it.
 Without either, an installation serves plain HTTP.
+A compromised service::
+Can reach only what it shares a network with, see <<network-separation>>.
 Dependencies::
 Can change underneath a release, see <<dependencies>>.
 
@@ -85,6 +87,18 @@ core4's management endpoints are reached through the gateway too.
 and every other endpoint requires `ADMIN`.
 They are not blocked at the gateway, so that monitoring can use them from outside with the
 `OBSERVABILITY` role.
+
+[#network-separation]
+=== Network separation
+
+A runtime has to provide the following separation:
+
+* Each database is reachable only from the services using it, and so is the message broker.
+* Only the gateway and core4 can reach hosts outside the installation:
+  the gateway to be reachable at all, core4 for the external parties it talks to.
+  The services which render user content, such as the formatting service,
+  can reach neither a database nor anything outside.
+* core4 reaches the data of the version 3 services only while it migrates them.
 
 === Request size
 

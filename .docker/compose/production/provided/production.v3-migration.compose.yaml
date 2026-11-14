@@ -7,11 +7,17 @@
 # need them unconditionally, and it never loads a production.* overlay.
 services:
   arsnova-server-authz:
+    networks:
+      - rabbitmq
+      - v3-migration
     profiles:
       - v3-migration
     security_opt:
       - no-new-privileges:true
   arsnova-server-comments:
+    networks:
+      - rabbitmq
+      - v3-migration
     profiles:
       - v3-migration
     security_opt:
@@ -20,13 +26,21 @@ services:
     # Pinned by the operator to the version the legacy volume actually holds, rather than by the
     # digest the shipped configuration uses for a database created fresh.
     image: postgres:$LEGACY_POSTGRESQL_TAG
+    networks:
+      - v3-migration
     profiles:
       - v3-migration
     security_opt:
       - no-new-privileges:true
   postgresql-comments:
     image: postgres:$LEGACY_POSTGRESQL_TAG
+    networks:
+      - v3-migration
     profiles:
       - v3-migration
     security_opt:
       - no-new-privileges:true
+
+networks:
+  v3-migration:
+    internal: true

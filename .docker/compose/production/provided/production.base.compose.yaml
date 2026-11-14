@@ -1,19 +1,37 @@
-# no-new-privileges is set here rather than in the shared definitions because the development
-# containers rely on sudo.
+# no-new-privileges and the networks are set here rather than in the shared definitions: the
+# development containers rely on sudo, and a single network keeps the development environment easy
+# to debug and to capture traffic in.
+#
+# Each backing service has an internal network of its own, shared only with the services using it,
+# and so has every service which needs to reach no host outside the installation. Only the gateway
+# and core4 are on uplink, the one network with a route out.
 services:
   arsnova-server-core:
+    networks:
+      - couchdb
+      - rabbitmq
+      - services
     security_opt:
       - no-new-privileges:true
   arsnova-server-formatting:
+    networks:
+      - services
     security_opt:
       - no-new-privileges:true
   arsnova-server-websocket:
+    networks:
+      - rabbitmq
+      - services
     security_opt:
       - no-new-privileges:true
   arsnova-webclient:
+    networks:
+      - services
     security_opt:
       - no-new-privileges:true
   couchdb:
+    networks:
+      - couchdb
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -22,6 +40,8 @@ services:
       # configuration writes.
       - ./provided/couchdb-custom.ini:/opt/couchdb/etc/local.d/10-custom.ini:ro
   rabbitmq:
+    networks:
+      - rabbitmq
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -30,6 +50,18 @@ services:
       # STOMP relay to connect to.
       - ./provided/rabbitmq-enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
       - ./provided/rabbitmq-logging.conf:/etc/rabbitmq/conf.d/90-logging.conf:ro
+
+networks:
+  couchdb:
+    internal: true
+  # Compose puts every service which names no network on default, so that one has no route out.
+  default:
+    internal: true
+  rabbitmq:
+    internal: true
+  services:
+    internal: true
+  uplink: {}
 
 volumes:
   tls_certs:

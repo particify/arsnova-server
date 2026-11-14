@@ -1,0 +1,8 @@
+# Added by particifyctl only while COMPOSE_PROFILES names v3-migration: the migration reads the
+# version 3 data out of CouchDB, authz and the comments database, which core4 has no route to
+# otherwise.
+services:
+  arsnova-server-core4:
+    networks:
+      - couchdb
+      - v3-migration
