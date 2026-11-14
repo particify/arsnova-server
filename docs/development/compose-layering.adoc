@@ -91,6 +91,9 @@ except for the files `particifyctl` generates.
 How the Compose setup implements link:security.adoc[]:
 
 * Only the gateway publishes ports, on `PORT` and `HTTPS_PORT`.
+  Both may carry the address to publish on, in Docker's own `address:port` syntax,
+  which keeps the default of publishing on IPv4 and IPv6 alike;
+  a separate address variable would need `${VAR:+...}`, which podman-compose does not support.
   A shared or production file publishes nothing else;
   ports for development tools are published in `devcontainer.*` files only.
 * `particifyctl` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env`

@@ -314,6 +314,8 @@ ${alias_hosts}    priority: 100
       public_port=`read_env PORT`
       public_port=${public_port:-80}
     fi
+    # Either may name the address to publish on as well, as in 127.0.0.1:8080.
+    public_port=${public_port##*:}
     global_plugins="$global_plugins      proxy-rewrite:
         headers:
           set:

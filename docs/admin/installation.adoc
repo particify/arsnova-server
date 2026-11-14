@@ -67,8 +67,8 @@ To persist the configuration, add those variable assignments to `local.env` (one
 
 |=======
 |Variable |Default value |Description
-|PORT |80 |Port on which the gateway serves HTTP
-|HTTPS_PORT |443 |Port on which the gateway serves HTTPS, or on which a front proxy does with `EXTERNAL_TLS`
+|PORT |80 |Port on which the gateway serves HTTP, optionally prefixed with the address to publish it on, as in `127.0.0.1:8080`
+|HTTPS_PORT |443 |Port on which the gateway serves HTTPS, or on which a front proxy does with `EXTERNAL_TLS`; optionally prefixed with an address like `PORT`
 |EXTERNAL_TLS |false |Set to `true` where something in front of the gateway terminates TLS
 |JWT_SECRET |generated |Encryption token for authentication, shared by every service; generated into `local.env` when it is unset
 |CHALLENGE_SECRET |generated |Token for the registration challenge, generated into `local.env` when it is unset
