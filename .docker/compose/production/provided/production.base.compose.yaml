@@ -1,11 +1,29 @@
+# no-new-privileges is set here rather than in the shared definitions because the development
+# containers rely on sudo.
 services:
+  arsnova-server-core:
+    security_opt:
+      - no-new-privileges:true
+  arsnova-server-formatting:
+    security_opt:
+      - no-new-privileges:true
+  arsnova-server-websocket:
+    security_opt:
+      - no-new-privileges:true
+  arsnova-webclient:
+    security_opt:
+      - no-new-privileges:true
   couchdb:
+    security_opt:
+      - no-new-privileges:true
     volumes:
       # Symlinks, so that nothing outside the release is named: a release ships it alone. Sorts
       # before the entrypoint's docker.ini, which is where CouchDB has to be able to persist
       # configuration writes.
       - ./provided/couchdb-custom.ini:/opt/couchdb/etc/local.d/10-custom.ini:ro
   rabbitmq:
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./provided/rabbitmq-advanced.config:/etc/rabbitmq/advanced.config:ro
       # Without this the broker enables rabbitmq_prometheus only, and the websocket service has no

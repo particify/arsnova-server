@@ -100,6 +100,8 @@ How the Compose setup implements link:security.adoc[]:
   because `apisix.yaml` inlines the TLS private keys but has to stay readable for the gateway's
   own user inside its container.
   The container sees only the mounted files, so the directory's mode does not affect it.
+* Every production service runs with `no-new-privileges`,
+  set in the `production.*` files because the development containers rely on `sudo`.
 * The gateway's configuration is generated from `provided/` by `particifyctl update-gateway`,
   and APISIX runs as a data plane reading it as a file, without an administration API.
 * Services which only the migration of a version 3 installation needs are behind the `v3-migration`

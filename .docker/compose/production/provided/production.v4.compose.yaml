@@ -10,5 +10,10 @@ services:
       # expressed as environment variables, because relaxed binding cannot recover the hyphens
       # or the capitalisation. Environment still wins over this file.
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/etc/arsnova/core4/
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ${CORE4_CONFIG_DIR:-./core4-config}:/etc/arsnova/core4:ro
+  postgresql-core4:
+    security_opt:
+      - no-new-privileges:true
