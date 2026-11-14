@@ -49,6 +49,12 @@ update; override the setting in `local.env` or `local.compose.yaml` instead.
 `particifyctl` additionally writes `.env`, `.compose.yaml`, `.version`, `apisix.yaml` and
 `apisix-config.yaml`, which are generated and should not be edited either.
 
+`local.env`, `.env` and `.compose.yaml` hold the secrets, so `particifyctl` makes them readable by
+their owner only.
+`apisix.yaml` holds the TLS private keys but has to stay readable for the gateway's own user,
+so `particifyctl` restricts the directory itself to its owner instead.
+Run `particifyctl` as the user owning the directory, or as root.
+
 === Running
 
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
