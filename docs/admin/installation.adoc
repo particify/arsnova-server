@@ -60,6 +60,9 @@ Run `particifyctl` as the user owning the directory, or as root.
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
 . Run `./particifyctl compose down` stop and remove the containers.
 
+`apisix-conf` prepares the gateway's configuration directory and exits,
+so it is listed as exited once the installation is running.
+
 The services run as an unprivileged user.
 `core4-config/` and `core-config/` therefore have to be readable for others,
 which `update-config` checks: `chmod -R o+rX core4-config core-config` makes them so.

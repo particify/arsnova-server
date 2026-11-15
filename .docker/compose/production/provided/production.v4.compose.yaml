@@ -18,8 +18,13 @@ services:
       - rabbitmq
       - services
       - uplink
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     volumes:
       - ${CORE4_CONFIG_DIR:-./core4-config}:/etc/arsnova/core4:ro
   postgresql-core4:
@@ -29,8 +34,14 @@ services:
       POSTGRES_PASSWORD: $CORE4_POSTGRESQL_PASSWORD
     networks:
       - postgresql-core4
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /run/postgresql:mode=1777,noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     # Started as root, the entrypoint needs capabilities only to switch to this user.
     user: postgres
 

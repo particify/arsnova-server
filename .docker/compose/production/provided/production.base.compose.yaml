@@ -1,8 +1,10 @@
 # The restrictions and the networks are set here rather than in the shared definitions: the
-# development containers rely on sudo, and a single network keeps the development environment
-# easy to debug and to capture traffic in.
+# development containers rely on sudo and write into their own file system, and a single network
+# keeps the development environment easy to debug and to capture traffic in.
 #
-# Every service runs without capabilities.
+# Every service runs without capabilities and on a read-only file system, with a tmpfs wherever it
+# writes something other than its data. Nothing on a tmpfs can be executed, and every service gets
+# one over /run, /tmp and /var/tmp, where Podman would otherwise mount executable ones.
 #
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway
@@ -15,23 +17,38 @@ services:
       - couchdb
       - rabbitmq
       - services
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-server-formatting:
     cap_drop:
       - ALL
     networks:
       - services
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-server-websocket:
     cap_drop:
       - ALL
     networks:
       - rabbitmq
       - services
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-webclient:
     # nginx starts as root, prepares its cache directories and binds port 80, then hands the
     # requests to unprivileged workers.
@@ -44,15 +61,28 @@ services:
       - ALL
     networks:
       - services
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/cache/nginx:noexec
+      - /var/tmp:noexec
   couchdb:
     cap_drop:
       - ALL
     networks:
       - couchdb
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    # The entrypoint writes the administrator into local.d/docker.ini at every start.
+    tmpfs:
+      - /opt/couchdb/etc/local.d:mode=1777,noexec
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     volumes:
       # Symlinks, so that nothing outside the release is named: a release ships it alone. Sorts
       # before the entrypoint's docker.ini, which is where CouchDB has to be able to persist
@@ -63,8 +93,13 @@ services:
       - ALL
     networks:
       - rabbitmq
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     # Started as root, the entrypoint needs capabilities only to switch to this user.
     user: rabbitmq
     volumes:

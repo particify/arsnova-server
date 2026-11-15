@@ -17,7 +17,11 @@ plugin_attr:
     https_port: 443
 
 nginx_config:
+  # The image links logs/ to the container's output, but production mounts a tmpfs over logs/,
+  # which hides those links.
+  error_log: /dev/stderr
   http:
+    access_log: /dev/stdout
     # APISIX sets no limit at all. This one leaves room for a SAML response with many attributes;
     # the routes which need less or more set their own with client-control.
     client_max_body_size: 256k

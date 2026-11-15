@@ -110,13 +110,25 @@ How the Compose setup implements link:security.adoc[]:
   `production.v4.compose.yaml` passes it to the database and to core4,
   so the development environment keeps the fixed password.
 * The production files restrict every service link:security.adoc#least-privilege[as required],
-  because the development containers rely on `sudo`:
+  because the development containers rely on `sudo` and write into their own file system:
 ** `no-new-privileges` and `cap_drop: ALL`.
    The web client's nginx starts as root and gets back the capabilities it needs for that.
    PostgreSQL and RabbitMQ start as their own users, so their entrypoints need no capabilities to
    switch to them.
+** `read_only`, with a `noexec` `tmpfs` for each path a service writes to other than its data,
+   and over `/run`, `/tmp` and `/var/tmp` in every service,
+   where Podman would otherwise mount executable ones into a read-only container.
 * The images run as an unprivileged user, so `update-config` warns about anything in the
   configuration directories which is not readable for others.
+* APISIX generates its `nginx.conf` at every start into `conf/`, which also holds files of its image.
+  The `tmpfs` there hides those, and Docker does not fill it from the image the way Podman does.
+  The one-shot service `apisix-conf` copies them from the image into a volume before the gateway
+  starts, at every `up`,
+  and has to use the same image as `apisix`.
+  The gateway mounts that volume read-only and copies it into `conf/` before it runs the image's
+  entrypoint, `/docker-entrypoint.sh docker-start`.
+  The gateway's configuration sends its logs to the container's output explicitly,
+  because the `tmpfs` over `logs/` hides the image's links there.
 * The production files separate the networks link:security.adoc#network-separation[as required].
   Each backing service has an internal network named after it, shared only with its users,
   and the gateway, the web client and the services reach each other on the internal `services`
