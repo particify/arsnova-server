@@ -60,6 +60,11 @@ Run `particifyctl` as the user owning the directory, or as root.
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
 . Run `./particifyctl compose down` stop and remove the containers.
 
+The services run as an unprivileged user.
+`core4-config/` and `core-config/` therefore have to be readable for others,
+which `update-config` checks: `chmod -R o+rX core4-config core-config` makes them so.
+The installation directory is restricted to its owner, which keeps the host's other users out.
+
 The release leaves the logging of the containers to the engine's configuration.
 Docker's default `json-file` driver does not rotate its logs, so configure rotation there,
 for example with `log-opts` in Docker's `daemon.json`, or the logs grow until the disk is full.

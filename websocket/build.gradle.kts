@@ -51,6 +51,7 @@ jib {
   from {
     setImage(libs.versions.eclipse.temurin.container.image)
   }
+  container.user = "65532:65532"
 }
 
 tasks.jacocoTestReport {

@@ -24,4 +24,6 @@ COPY $BUILD_DIR lib
 
 EXPOSE 3020
 
+USER 65532:65532
+
 CMD ["node", "lib/index.js"]

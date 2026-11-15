@@ -81,6 +81,25 @@ seed_secret() {
   fi
 }
 
+# The services run as an unprivileged user, whose ID depends on the image and on how the engine maps
+# it, so a mounted configuration directory has to be readable for others. The installation directory
+# is restricted to its owner, which keeps the host's other users out of it all the same.
+check_config_readable() {
+  unreadable=`find "$1" \( -type d ! -perm -005 -o -type f ! -perm -004 \) -print`
+  if [ -n "$unreadable" ]; then
+    echo "WARNING: the services run unprivileged and cannot read:"
+    echo "$unreadable" | sed 's/^/           /'
+    echo "         Make them readable for others with: chmod -R o+rX $1"
+    case "`cd "$1" && pwd -P`/" in
+      "`pwd -P`"/*) ;;
+      *)
+        echo "         $1 lies outside the installation directory, so only its own parent"
+        echo "         directories can keep the host's other users out of it."
+        ;;
+    esac
+  fi
+}
+
 # PostgreSQL sets the password only when it creates its data directory, so a database which already
 # exists keeps the one every installation used to share until rotate-credentials replaces it.
 # Generating a new one there would lock core4 out of its own database.
@@ -153,6 +172,8 @@ case $COMMAND in
       | grep -v ^# | tac | awk -F "=" '!a[$1]++' | tac >> .env
     # Create the bind sources as the invoking user; the engine would create them root-owned.
     mkdir -p "$CORE_CONFIG_DIR" "$CORE4_CONFIG_DIR"
+    check_config_readable "$CORE_CONFIG_DIR"
+    check_config_readable "$CORE4_CONFIG_DIR"
     if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
       echo "WARNING: $CORE4_CONFIG_DIR/application.yaml does not exist."
       echo "         core4 requires service.root-url, and mail.host and mail.sender-address while"

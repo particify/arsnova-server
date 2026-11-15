@@ -111,6 +111,8 @@ How the Compose setup implements link:security.adoc[]:
   so the development environment keeps the fixed password.
 * Every production service runs with `no-new-privileges`,
   set in the `production.*` files because the development containers rely on `sudo`.
+* The images run as an unprivileged user, so `update-config` warns about anything in the
+  configuration directories which is not readable for others.
 * The production files separate the networks link:security.adoc#network-separation[as required].
   Each backing service has an internal network named after it, shared only with its users,
   and the gateway, the web client and the services reach each other on the internal `services`
