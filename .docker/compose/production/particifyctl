@@ -81,6 +81,26 @@ seed_secret() {
   fi
 }
 
+# PostgreSQL sets the password only when it creates its data directory, so a database which already
+# exists keeps the one every installation used to share.
+# Generating a new one there would lock core4 out of its own database.
+seed_core4_postgresql_password() {
+  if [ -z "`read_env CORE4_POSTGRESQL_PASSWORD`" ]; then
+    # An unreachable engine must not pass for one without the volume.
+    if ! volumes=`docker volume ls -q`; then
+      echo "ERROR: the container engine's volumes cannot be listed, so it is unknown whether" >&2
+      echo "       core4's database exists already. Run this as a user who may use the engine." >&2
+      return 1
+    fi
+    if echo "$volumes" | grep -qx "`read_env COMPOSE_PROJECT_NAME`_core-postgresql-data"; then
+      echo "CORE4_POSTGRESQL_PASSWORD=arsnova" >> local.env
+      echo "Set CORE4_POSTGRESQL_PASSWORD in local.env to the password of the existing database."
+    else
+      seed_secret CORE4_POSTGRESQL_PASSWORD
+    fi
+  fi
+}
+
 case $COMMAND in
   update|u)
     echo Updating Git repository...
@@ -116,6 +136,9 @@ case $COMMAND in
     # issued, which is why it is generated only when there is none rather than rotated.
     seed_secret JWT_SECRET
     seed_secret CHALLENGE_SECRET
+    if grep -qx v4 "$PROVIDED_DIR/config-list"; then
+      seed_core4_postgresql_password || exit $?
+    fi
     if [ ! -f local.compose.yaml ]; then
       echo -e "# Custom Docker Compose configuration overrides\nservices: {}" > local.compose.yaml
     fi

@@ -96,13 +96,18 @@ How the Compose setup implements link:security.adoc[]:
   a separate address variable would need `${VAR:+...}`, which podman-compose does not support.
   A shared or production file publishes nothing else;
   ports for development tools are published in `devcontainer.*` files only.
-* `particifyctl` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env`
-  when they are absent, and restricts `local.env`, `.env` and `.compose.yaml`,
+* `particifyctl` generates `JWT_SECRET`, `CHALLENGE_SECRET` and `CORE4_POSTGRESQL_PASSWORD` into
+  `local.env` when they are absent, and restricts `local.env`, `.env` and `.compose.yaml`,
   which hold the secrets, to their owner.
   It also restricts the installation directory to its owner,
   because `apisix.yaml` inlines the TLS private keys but has to stay readable for the gateway's
   own user inside its container.
   The container sees only the mounted files, so the directory's mode does not affect it.
+* `particifyctl` generates `CORE4_POSTGRESQL_PASSWORD` only while the volume
+  `<project>_core-postgresql-data` does not exist, and writes the former shared password otherwise,
+  because PostgreSQL sets a password only when it creates the database.
+  `production.v4.compose.yaml` passes it to the database and to core4,
+  so the development environment keeps the fixed password.
 * Every production service runs with `no-new-privileges`,
   set in the `production.*` files because the development containers rely on `sudo`.
 * The production files separate the networks link:security.adoc#network-separation[as required].

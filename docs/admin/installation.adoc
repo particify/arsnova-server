@@ -76,6 +76,7 @@ To persist the configuration, add those variable assignments to `local.env` (one
 |EXTERNAL_TLS |false |Set to `true` where something in front of the gateway terminates TLS
 |JWT_SECRET |generated |Encryption token for authentication, shared by every service; generated into `local.env` when it is unset
 |CHALLENGE_SECRET |generated |Token for the registration challenge, generated into `local.env` when it is unset
+|CORE4_POSTGRESQL_PASSWORD |generated |Password of core4's database, generated into `local.env` when it is unset, see <<Database password>>
 |JWT_DOMAIN |example.com |A domain usable as server ID (used for the JWT issuer/audience claim)
 |ARSNOVA_HOSTNAME |localhost |Hostname for the application
 |COMPOSE_PROFILES | |Set to `v3-migration` to start the version 3 services a data migration reads
@@ -249,6 +250,19 @@ services:
 Only `uplink` has a route out of the installation, so a container which needs one,
 such as a backup sent off-site, joins it as well.
 A container which names no network joins Compose's `default`, which has none.
+
+=== Database password
+
+`update-config` generates the password of core4's database into `local.env` as
+`CORE4_POSTGRESQL_PASSWORD`.
+PostgreSQL takes it only when it creates the database, though.
+An installation whose database already exists keeps `arsnova`, which earlier releases used for every
+installation, so `update-config` writes that into `local.env` instead.
+
+Only core4 shares a network with the database,
+so the password protects it where you extend that boundary:
+a port you publish, which Docker opens regardless of a host firewall such as ufw,
+or a container you attach to its network, like the backup container above.
 
 == Upgrading from version 3
 

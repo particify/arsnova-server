@@ -131,6 +131,15 @@ so no two installations share one.
 They are generated only when absent and never rotated automatically,
 because changing `JWT_SECRET` invalidates every session.
 
+The password of core4's database is generated for each installation as well.
+PostgreSQL sets it only when it creates the database,
+so an installation whose database predates that keeps the password installations used to share.
+Since only core4 reaches the database, see <<network-separation>>,
+the password guards it where an operator extends that separation,
+such as a published port or a backup container on the database's network.
+The message broker and CouchDB keep fixed credentials:
+only the services using them reach them, and neither is meant to be reached from outside.
+
 [#outbound-requests]
 === Outbound requests
 
