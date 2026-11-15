@@ -113,6 +113,7 @@ A runtime has to restrict each service to what it needs at runtime:
 * Each service has a read-only file system and writes only to its data and to temporary file
   systems, which allow no execution,
   so a compromised service can neither change its own code nor execute files it writes there.
+* The number of processes and threads in each service is limited.
 
 === Request size
 

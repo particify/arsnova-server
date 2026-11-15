@@ -4,7 +4,9 @@
 #
 # Every service runs without capabilities and on a read-only file system, with a tmpfs wherever it
 # writes something other than its data. Nothing on a tmpfs can be executed, and every service gets
-# one over /run, /tmp and /var/tmp, where Podman would otherwise mount executable ones.
+# one over /run, /tmp and /var/tmp, where Podman would otherwise mount executable ones. The process
+# limit counts threads as well and leaves room for the thread pools which grow with the number of
+# processors.
 #
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway
@@ -17,6 +19,7 @@ services:
       - couchdb
       - rabbitmq
       - services
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -29,6 +32,7 @@ services:
       - ALL
     networks:
       - services
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -42,6 +46,7 @@ services:
     networks:
       - rabbitmq
       - services
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -61,6 +66,7 @@ services:
       - ALL
     networks:
       - services
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -74,6 +80,7 @@ services:
       - ALL
     networks:
       - couchdb
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -93,6 +100,7 @@ services:
       - ALL
     networks:
       - rabbitmq
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true

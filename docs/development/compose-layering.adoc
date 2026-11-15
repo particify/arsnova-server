@@ -118,6 +118,7 @@ How the Compose setup implements link:security.adoc[]:
 ** `read_only`, with a `noexec` `tmpfs` for each path a service writes to other than its data,
    and over `/run`, `/tmp` and `/var/tmp` in every service,
    where Podman would otherwise mount executable ones into a read-only container.
+** `pids_limit`.
 * The images run as an unprivileged user, so `update-config` warns about anything in the
   configuration directories which is not readable for others.
 * APISIX generates its `nginx.conf` at every start into `conf/`, which also holds files of its image.

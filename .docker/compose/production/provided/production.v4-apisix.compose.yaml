@@ -17,6 +17,7 @@ services:
     networks:
       - services
       - uplink
+    pids_limit: 2048
     read_only: true
     restart: $RESTART_MODE
     security_opt:
@@ -62,6 +63,7 @@ services:
         tar -C /usr/local/apisix/conf --exclude ./apisix.yaml --exclude ./config.yaml -cf - . |
           tar -C /conf -xf -
     network_mode: none
+    pids_limit: 2048
     read_only: true
     security_opt:
       - no-new-privileges:true
