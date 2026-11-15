@@ -257,12 +257,15 @@ A container which names no network joins Compose's `default`, which has none.
 `CORE4_POSTGRESQL_PASSWORD`.
 PostgreSQL takes it only when it creates the database, though.
 An installation whose database already exists keeps `arsnova`, which earlier releases used for every
-installation, so `update-config` writes that into `local.env` instead.
+installation, so `update-config` writes that into `local.env` instead and warns while it is in use.
+Run `./particifyctl rotate-credentials` while the installation is running to replace it:
+it changes the password in the database and in `local.env`, and recreates core4 and its database.
 
 Only core4 shares a network with the database,
 so the password protects it where you extend that boundary:
 a port you publish, which Docker opens regardless of a host firewall such as ufw,
 or a container you attach to its network, like the backup container above.
+Such a container needs the new password after a rotation.
 
 == Upgrading from version 3
 

@@ -82,7 +82,7 @@ seed_secret() {
 }
 
 # PostgreSQL sets the password only when it creates its data directory, so a database which already
-# exists keeps the one every installation used to share.
+# exists keeps the one every installation used to share until rotate-credentials replaces it.
 # Generating a new one there would lock core4 out of its own database.
 seed_core4_postgresql_password() {
   if [ -z "`read_env CORE4_POSTGRESQL_PASSWORD`" ]; then
@@ -98,6 +98,11 @@ seed_core4_postgresql_password() {
     else
       seed_secret CORE4_POSTGRESQL_PASSWORD
     fi
+  fi
+  if [ "`read_env CORE4_POSTGRESQL_PASSWORD`" = arsnova ]; then
+    echo "WARNING: core4's database uses the password every installation used to share."
+    echo "         Only core4 reaches it, but so does anything you publish its port to or attach"
+    echo "         to its network. Run \"$0 rotate-credentials\" to replace the password."
   fi
 }
 
@@ -516,6 +521,25 @@ $response_headers"
       echo "Restart the gateway as well: it reads apisix-config.yaml only at startup."
     fi
     ;;
+  rotate-credentials)
+    $0 update-config || exit $?
+    password=`generate_secret`
+    # The database is changed first and local.env only once that succeeded, so a failure leaves the
+    # two agreeing. The statement goes in on stdin to keep the password out of the process list.
+    if ! echo "ALTER ROLE CURRENT_USER PASSWORD '$password';" \
+      | docker compose -f .compose.yaml exec -T postgresql-core4 \
+        psql -q -v ON_ERROR_STOP=1 -U arsnova -d arsnova; then
+      echo "ERROR: the password of core4's database could not be changed." >&2
+      echo "       postgresql-core4 has to be running; start it with \"$0 run -d\"." >&2
+      exit 1
+    fi
+    sed -i '/^CORE4_POSTGRESQL_PASSWORD=/d' local.env
+    echo "CORE4_POSTGRESQL_PASSWORD=$password" >> local.env
+    echo "Replaced the password of core4's database and CORE4_POSTGRESQL_PASSWORD in local.env."
+    $0 update-config || exit $?
+    # Connections core4 has open survive the change, new ones need the new password.
+    docker compose -f .compose.yaml up -d postgresql-core4 arsnova-server-core4
+    ;;
   run|r)
     # Without this the containers come up on whatever configuration was generated last, which is
     # the one update-config just refused to replace.
@@ -540,11 +564,12 @@ $response_headers"
     ;;
   *)
     echo Usage:
-    echo "    $0 update           Update Git repositories, Docker Compose configuration and Docker images"
-    echo "    $0 update-config    Update the configuration for Docker Compose"
-    echo "    $0 update-gateway   Generate the gateway configuration from ./tls and the environment"
-    echo "    $0 run              Start Containers for all services"
-    echo "    $0 logs             Show logs or the log for a specific service"
-    echo "    $0 compose          Execute a Docker Compose command"
+    echo "    $0 update              Update Git repositories, Docker Compose configuration and Docker images"
+    echo "    $0 update-config       Update the configuration for Docker Compose"
+    echo "    $0 update-gateway      Generate the gateway configuration from ./tls and the environment"
+    echo "    $0 rotate-credentials  Replace the password of core4's database"
+    echo "    $0 run                 Start Containers for all services"
+    echo "    $0 logs                Show logs or the log for a specific service"
+    echo "    $0 compose             Execute a Docker Compose command"
     ;;
 esac

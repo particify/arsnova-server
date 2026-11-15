@@ -106,6 +106,7 @@ How the Compose setup implements link:security.adoc[]:
 * `particifyctl` generates `CORE4_POSTGRESQL_PASSWORD` only while the volume
   `<project>_core-postgresql-data` does not exist, and writes the former shared password otherwise,
   because PostgreSQL sets a password only when it creates the database.
+  `rotate-credentials` replaces it in the database and in `local.env`.
   `production.v4.compose.yaml` passes it to the database and to core4,
   so the development environment keeps the fixed password.
 * Every production service runs with `no-new-privileges`,
