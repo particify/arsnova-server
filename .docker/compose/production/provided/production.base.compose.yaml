@@ -1,12 +1,16 @@
-# no-new-privileges and the networks are set here rather than in the shared definitions: the
-# development containers rely on sudo, and a single network keeps the development environment easy
-# to debug and to capture traffic in.
+# The restrictions and the networks are set here rather than in the shared definitions: the
+# development containers rely on sudo, and a single network keeps the development environment
+# easy to debug and to capture traffic in.
+#
+# Every service runs without capabilities.
 #
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway
 # and core4 are on uplink, the one network with a route out.
 services:
   arsnova-server-core:
+    cap_drop:
+      - ALL
     networks:
       - couchdb
       - rabbitmq
@@ -14,22 +18,37 @@ services:
     security_opt:
       - no-new-privileges:true
   arsnova-server-formatting:
+    cap_drop:
+      - ALL
     networks:
       - services
     security_opt:
       - no-new-privileges:true
   arsnova-server-websocket:
+    cap_drop:
+      - ALL
     networks:
       - rabbitmq
       - services
     security_opt:
       - no-new-privileges:true
   arsnova-webclient:
+    # nginx starts as root, prepares its cache directories and binds port 80, then hands the
+    # requests to unprivileged workers.
+    cap_add:
+      - CHOWN
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
     networks:
       - services
     security_opt:
       - no-new-privileges:true
   couchdb:
+    cap_drop:
+      - ALL
     networks:
       - couchdb
     security_opt:
@@ -40,10 +59,14 @@ services:
       # configuration writes.
       - ./provided/couchdb-custom.ini:/opt/couchdb/etc/local.d/10-custom.ini:ro
   rabbitmq:
+    cap_drop:
+      - ALL
     networks:
       - rabbitmq
     security_opt:
       - no-new-privileges:true
+    # Started as root, the entrypoint needs capabilities only to switch to this user.
+    user: rabbitmq
     volumes:
       - ./provided/rabbitmq-advanced.config:/etc/rabbitmq/advanced.config:ro
       # Without this the broker enables rabbitmq_prometheus only, and the websocket service has no

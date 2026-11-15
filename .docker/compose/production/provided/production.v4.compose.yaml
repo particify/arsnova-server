@@ -5,6 +5,8 @@ services:
     volumes:
       - ${CORE_CONFIG_DIR:-./core-config}:/etc/arsnova/core:ro
   arsnova-server-core4:
+    cap_drop:
+      - ALL
     environment:
       # UUID-keyed registration maps (LDAP, SAML) and the camelCase keys of ui.* cannot be
       # expressed as environment variables, because relaxed binding cannot recover the hyphens
@@ -21,12 +23,16 @@ services:
     volumes:
       - ${CORE4_CONFIG_DIR:-./core4-config}:/etc/arsnova/core4:ro
   postgresql-core4:
+    cap_drop:
+      - ALL
     environment:
       POSTGRES_PASSWORD: $CORE4_POSTGRESQL_PASSWORD
     networks:
       - postgresql-core4
     security_opt:
       - no-new-privileges:true
+    # Started as root, the entrypoint needs capabilities only to switch to this user.
+    user: postgres
 
 networks:
   postgresql-core4:

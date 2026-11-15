@@ -1,5 +1,7 @@
 services:
   apisix:
+    cap_drop:
+      - ALL
     networks:
       - services
       - uplink

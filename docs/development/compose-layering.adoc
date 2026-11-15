@@ -109,8 +109,12 @@ How the Compose setup implements link:security.adoc[]:
   `rotate-credentials` replaces it in the database and in `local.env`.
   `production.v4.compose.yaml` passes it to the database and to core4,
   so the development environment keeps the fixed password.
-* Every production service runs with `no-new-privileges`,
-  set in the `production.*` files because the development containers rely on `sudo`.
+* The production files restrict every service link:security.adoc#least-privilege[as required],
+  because the development containers rely on `sudo`:
+** `no-new-privileges` and `cap_drop: ALL`.
+   The web client's nginx starts as root and gets back the capabilities it needs for that.
+   PostgreSQL and RabbitMQ start as their own users, so their entrypoints need no capabilities to
+   switch to them.
 * The images run as an unprivileged user, so `update-config` warns about anything in the
   configuration directories which is not readable for others.
 * The production files separate the networks link:security.adoc#network-separation[as required].

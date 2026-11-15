@@ -108,6 +108,8 @@ A runtime has to restrict each service to what it needs at runtime:
 * The images of the services run as an unprivileged user, UID 65532.
   Nothing outside the image depends on that number,
   because whatever a service reads from the host only has to be readable for others.
+* No service holds a capability beyond those its image needs to start,
+  and none can gain privileges.
 
 === Request size
 
