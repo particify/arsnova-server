@@ -8,8 +8,8 @@
 # limit counts threads as well and leaves room for the thread pools which grow with the number of
 # processors.
 #
-# The gateway and the services behind it also run with a seccomp profile, which narrows Docker's
-# default to the address families and system calls they use.
+# The gateway, the egress proxy and the services behind the gateway also run with a seccomp profile,
+# which narrows Docker's default to the address families and system calls they use.
 #
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway

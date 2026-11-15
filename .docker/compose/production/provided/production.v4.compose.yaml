@@ -13,11 +13,12 @@ services:
       # or the capitalisation. Environment still wins over this file.
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/etc/arsnova/core4/
       SPRING_DATASOURCE_PASSWORD: $CORE4_POSTGRESQL_PASSWORD
+    # The network with a route out comes from production.direct-egress-core4.compose.yaml or
+    # production.egress.compose.yaml, whichever particifyctl adds.
     networks:
       - postgresql-core4
       - rabbitmq
       - services
-      - uplink
     pids_limit: 2048
     read_only: true
     security_opt:

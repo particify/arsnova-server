@@ -1,4 +1,10 @@
 = Docker Compose layering
+ifdef::env-github[]
+:MERMAID: source, mermaid
+endif::[]
+ifndef::env-github[]
+:MERMAID: mermaid
+endif::[]
 
 One set of service definitions serves two environments:
 the development environment run by `pdk` and production installations run by `particifyctl`.
@@ -119,7 +125,8 @@ How the Compose setup implements link:security.adoc[]:
    and over `/run`, `/tmp` and `/var/tmp` in every service,
    where Podman would otherwise mount executable ones into a read-only container.
 ** `pids_limit`.
-** A seccomp profile, `provided/seccomp.json`, for the gateway and the services behind it.
+** A seccomp profile, `provided/seccomp.json`, for the gateway, the egress proxy and the services
+   behind the gateway.
    `generate-seccomp-profile` derives it from Docker's default profile and gives the reason for
    each restriction.
    Docker Compose passes the profile's content to the engine,
@@ -136,11 +143,14 @@ How the Compose setup implements link:security.adoc[]:
   entrypoint, `/docker-entrypoint.sh docker-start`.
   The gateway's configuration sends its logs to the container's output explicitly,
   because the `tmpfs` over `logs/` hides the image's links there.
-* The production files separate the networks link:security.adoc#network-separation[as required].
+* The production files separate the networks link:security.adoc#network-separation[as required],
+  see <<networks>>.
   Each backing service has an internal network named after it, shared only with its users,
   and the gateway, the web client and the services reach each other on the internal `services`
   network.
-  Only the gateway and core4 also join `uplink`, the one network with a route out.
+  Only the gateway and core4 also join `uplink`, the one network with a route out,
+  core4 through `production.direct-egress-core4.compose.yaml`,
+  which `particifyctl` adds unless `EGRESS_PROXY` is set, and during a migration.
   While `COMPOSE_PROFILES` names `v3-migration`, `particifyctl` adds
   `production.v3-migration-core4.compose.yaml`, which attaches core4 to `couchdb` and
   `v3-migration`.
@@ -148,6 +158,34 @@ How the Compose setup implements link:security.adoc[]:
   traffic in.
   `default`, which Compose puts every service on that names no network, is internal,
   so a service added without networks gets no route out.
+* While `EGRESS_PROXY` is set and `COMPOSE_PROFILES` does not name `v3-migration`,
+  `particifyctl` restricts core4's outbound connections
+  link:security.adoc#outbound-requests[as described] with `production.egress.compose.yaml`
+  in place of `production.direct-egress-core4.compose.yaml`,
+  and with `egress-proxy.yaml`, which `update-config` generates:
+** core4 stays off `uplink` and joins the internal `egress` network,
+   which it shares only with Envoy, `egress-proxy`.
+   Leaving `uplink` out of `production.v4.compose.yaml` rather than removing it here needs no merge tag
+   such as `!override`, which the `check-yaml` hook rejects.
+   Docker and Podman resolve no external names for a container on internal networks only,
+   so no lookup leaves the installation either.
+** Envoy forwards HTTP and `CONNECT` requests with an RBAC allowlist on the authority,
+   as `shadow_rules` with `report` and as `rules` with `enforce`.
+   With `report` it refuses a request carrying the header it adds to each one it forwards,
+   because it would otherwise keep forwarding a request addressed to itself to itself.
+   It ignores the upgrade to TLS which Apache HttpClient offers on a plain HTTP request,
+   for which it would otherwise refuse the request.
+** Mail and LDAP reach their servers through a `CONNECT` tunnel as well,
+   so one allowlist of hostnames covers every protocol,
+   and core4 still checks a server's certificate against the server's own name.
+** core4 gets the proxy through `JDK_JAVA_OPTIONS`.
+   `http.nonProxyHosts` has to name every service core4 calls within the installation outside a
+   migration, which is the formatting service alone;
+   the JVM adds the loopback addresses to it.
+   The migration runs without the proxy so that the version 3 services it reads need no entry.
+** The proxy runs as its image's unprivileged user with the restrictions of every other service.
+** `update-config` warns when `local.compose.yaml` puts core4 back on `uplink` or replaces its
+   `JDK_JAVA_OPTIONS`.
 * Logging is left to the engine's configuration:
   a `logging` setting in a compose file would override a driver an operator chose for the whole
   host, and Podman does not support Docker's `local` driver.
@@ -156,3 +194,46 @@ How the Compose setup implements link:security.adoc[]:
 * Services which only the migration of a version 3 installation needs are behind the `v3-migration`
   profile in `production.v3-migration.compose.yaml`,
   so an installation which does not migrate does not run them at all.
+
+[#networks]
+=== Networks
+
+The production networks and who joins them.
+Every network but `uplink` is internal, so `uplink` is the only one with a route out.
+Dashed lines depend on `EGRESS_PROXY` or on a migration;
+the version 3 services only a migration needs also join `rabbitmq`.
+
+[{MERMAID}]
+----
+flowchart TB
+  internet((Internet))
+  net_uplink{{uplink}}
+  internet --- net_uplink
+
+  net_uplink --- apisix[apisix]
+  net_uplink -.- proxy[egress-proxy]
+
+  apisix --- net_services{{services}}
+  proxy -.- net_egress{{egress}}
+
+  net_services --- webclient[arsnova-webclient]
+  net_services --- formatting[arsnova-server-formatting]
+  net_services --- websocket[arsnova-server-websocket]
+  net_services --- core[arsnova-server-core]
+  net_services --- core4[arsnova-server-core4]
+  net_egress -. with EGRESS_PROXY .- core4
+  core4 -. without EGRESS_PROXY,<br>or while migrating .- net_uplink
+
+  core --- net_rabbitmq{{rabbitmq}}
+  core --- net_couchdb{{couchdb}}
+  websocket --- net_rabbitmq
+  core4 --- net_rabbitmq
+  core4 --- net_pg4{{postgresql-core4}}
+  core4 -. while migrating .- net_couchdb
+  core4 -. while migrating .- net_v3m{{v3-migration}}
+
+  net_couchdb --- couchdb[(couchdb)]
+  net_rabbitmq --- rabbitmq[(rabbitmq)]
+  net_pg4 --- pg4[(postgresql-core4)]
+  net_v3m -.- v3[arsnova-server-authz,<br>arsnova-server-comments<br>and their databases]
+----
