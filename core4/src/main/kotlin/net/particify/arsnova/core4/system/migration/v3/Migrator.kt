@@ -26,6 +26,8 @@ import org.hibernate.query.NativeQuery
 import org.hibernate.type.StandardBasicTypes
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -57,6 +59,8 @@ class Migrator(
     private val postProcessor: UserMigrationPostProcessor,
     private val tombstoneUsers: TombstoneUsers,
     private val properties: MigrationProperties,
+    requestFactoryBuilder: ClientHttpRequestFactoryBuilder<*>,
+    httpClientSettings: HttpClientSettings,
 ) {
   companion object {
     private const val MAX_ROOM_NAME_LENGTH = 50
@@ -68,6 +72,7 @@ class Migrator(
 
   private val authzClient =
       RestClient.builder()
+          .requestFactory(requestFactoryBuilder.build(httpClientSettings))
           .baseUrl(properties.roomAccessUrl)
           .defaultHeaders {
             it.accept = listOf(MediaType.APPLICATION_JSON)

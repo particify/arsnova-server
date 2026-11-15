@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.test.context.TestPropertySource
 import org.springframework.web.client.RestClientException
 
@@ -32,6 +34,8 @@ private const val INVALID_ID = "' OR '1'='1"
 class InvalidDocumentSkipTests : MigrationIntegrationTests() {
   @Autowired lateinit var couchdbStub: CouchdbStub
   @Autowired lateinit var properties: MigrationProperties
+  @Autowired lateinit var requestFactoryBuilder: ClientHttpRequestFactoryBuilder<*>
+  @Autowired lateinit var httpClientSettings: HttpClientSettings
 
   private val owner = id('b', ID_OFFSET + 1)
   private val room = id('a', ID_OFFSET + 1)
@@ -200,7 +204,11 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
   private fun questionnaireMigratorWithoutSkipping() =
       QuestionnaireMigrator(
           entityManager,
-          CouchdbMigrator(entityManager, properties.copy(skipInvalidDocuments = false)),
+          CouchdbMigrator(
+              entityManager,
+              properties.copy(skipInvalidDocuments = false),
+              requestFactoryBuilder,
+              httpClientSettings),
           tombstoneUsers)
 
   private fun uuid(id: String): UUID = UuidHelper.stringToUuid(id)!!

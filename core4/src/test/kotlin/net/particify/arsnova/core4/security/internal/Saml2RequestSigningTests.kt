@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.boot.http.client.HttpClientSettings
 
 private val REGISTRATION_ID = UUID.fromString("35c3a3c1-6a8e-4c0f-9d3a-1f5b2e8d4c70")
 
@@ -57,7 +58,8 @@ class Saml2RequestSigningTests {
     properties.registration.getValue(REGISTRATION_ID).signing.credentials.clear()
     val exception =
         assertThrows<IllegalArgumentException> {
-          RefreshableRelyingPartyRegistrationRepository(properties).also { repository = it }
+          RefreshableRelyingPartyRegistrationRepository(properties, HttpClientSettings.defaults())
+              .also { repository = it }
         }
     for (expected in listOf("$REGISTRATION_ID", "signing.credentials")) {
       Assertions.assertTrue(exception.message!!.contains(expected), exception.message)
@@ -71,6 +73,7 @@ class Saml2RequestSigningTests {
     val properties = relyingPartyProperties(REGISTRATION_ID, identityProvider)
     properties.registration.getValue(REGISTRATION_ID).assertingparty.singlesignon.signRequest =
         signRequest
-    return RefreshableRelyingPartyRegistrationRepository(properties).also { repository = it }
+    return RefreshableRelyingPartyRegistrationRepository(properties, HttpClientSettings.defaults())
+        .also { repository = it }
   }
 }

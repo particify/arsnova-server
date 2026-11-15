@@ -36,6 +36,7 @@ dependencies {
   implementation(libs.spring.actuator)
   implementation(libs.spring.cache)
   implementation(libs.spring.graphql)
+  implementation(libs.spring.http.client)
   implementation(libs.spring.jpa)
   implementation(libs.spring.liquibase)
   implementation(libs.spring.mail)

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.http.client.HttpClientSettings
 
 private const val AGGREGATE_REGISTRATION_ID = "a3b4c5d6-7e8f-4901-a2b3-c4d5e6f70819"
 private const val FIRST_ENTITY_ID = "https://first.idp.example.com/saml2"
@@ -110,7 +111,8 @@ class Saml2MetadataResolverFactoryTests {
                   identityProvider,
                   metadataUri,
                   assertingPartyEntityId,
-                  certificates))
+                  certificates),
+              HttpClientSettings.defaults())
           .also { repository = it }
 
   /** The certificate the document is actually signed with. */
