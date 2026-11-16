@@ -23,15 +23,14 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.springframework.boot.ssl.SslBundle
 import org.springframework.boot.ssl.SslStoreBundle
 
-private const val HOST = "localhost"
 private const val KEY_SIZE = 2048
 private val KEY_PASSWORD = "test".toCharArray()
 
 /**
- * A self-signed certificate for `localhost`: an [SSLContext] for a test server to present it, and
- * an [SslBundle] for a client which trusts it and nothing else.
+ * A self-signed certificate for [host], `localhost` unless given: an [SSLContext] for a test server
+ * to present it, and an [SslBundle] for a client which trusts it and nothing else.
  */
-class LocalhostTlsCertificate {
+class LocalhostTlsCertificate(private val host: String = "localhost") {
   private val keyStore = KeyStore.getInstance(KeyStore.getDefaultType())
 
   val clientSslBundle: SslBundle
@@ -41,10 +40,10 @@ class LocalhostTlsCertificate {
         KeyPairGenerator.getInstance("RSA").apply { initialize(KEY_SIZE) }.generateKeyPair()
     val certificate = selfSign(keyPair)
     keyStore.load(null, null)
-    keyStore.setKeyEntry(HOST, keyPair.private, KEY_PASSWORD, arrayOf(certificate))
+    keyStore.setKeyEntry(host, keyPair.private, KEY_PASSWORD, arrayOf(certificate))
     val trustStore = KeyStore.getInstance(KeyStore.getDefaultType())
     trustStore.load(null, null)
-    trustStore.setCertificateEntry(HOST, certificate)
+    trustStore.setCertificateEntry(host, certificate)
     clientSslBundle = SslBundle.of(SslStoreBundle.of(null, null, trustStore))
   }
 
@@ -58,7 +57,7 @@ class LocalhostTlsCertificate {
 
   private fun selfSign(keyPair: KeyPair): X509Certificate {
     val now = Instant.now()
-    val name = X500Name("CN=$HOST")
+    val name = X500Name("CN=$host")
     val builder =
         JcaX509v3CertificateBuilder(
                 name,
@@ -70,7 +69,7 @@ class LocalhostTlsCertificate {
             .addExtension(
                 Extension.subjectAlternativeName,
                 false,
-                GeneralNames(GeneralName(GeneralName.dNSName, HOST)))
+                GeneralNames(GeneralName(GeneralName.dNSName, host)))
     val signer = JcaContentSignerBuilder("SHA256WithRSA").build(keyPair.private)
     return JcaX509CertificateConverter().getCertificate(builder.build(signer))
   }

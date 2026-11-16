@@ -71,10 +71,14 @@ class LdapAuthenticationProviderRegistry(
     val contextSource = DefaultSpringSecurityContextSource(registration.url)
     // Spring LDAP has no typed setters for the timeouts. Without the read timeout, an
     // unresponsive directory keeps a request thread blocked indefinitely.
-    contextSource.setBaseEnvironmentProperties(
-        mapOf<String, Any>(
+    val environment =
+        mutableMapOf<String, Any>(
             CONNECT_TIMEOUT_PROPERTY to registration.connectTimeout.toMillis().toString(),
-            READ_TIMEOUT_PROPERTY to registration.readTimeout.toMillis().toString()))
+            READ_TIMEOUT_PROPERTY to registration.readTimeout.toMillis().toString())
+    LdapProxySocketFactory.forUrls(contextSource.urls)?.let {
+      environment[LDAP_SOCKET_FACTORY_PROPERTY] = it.name
+    }
+    contextSource.setBaseEnvironmentProperties(environment)
     // Manager credentials are needed for the search path if the directory does not allow
     // anonymous binds.
     val managerUserDn = registration.managerUserDn

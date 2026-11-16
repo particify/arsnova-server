@@ -12,6 +12,7 @@ import java.net.URI
 import java.security.cert.X509Certificate
 import java.util.UUID
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import net.particify.arsnova.core4.common.withSystemProperties
 import net.particify.arsnova.core4.user.Saml2MetadataValidators
 import net.particify.arsnova.core4.user.Saml2TestIdentityProvider
 import net.particify.arsnova.core4.user.Saml2TestMetadataServer
@@ -234,18 +235,6 @@ class Saml2MetadataRefreshTests {
     server.validators = validators
     this.server = server
     return server
-  }
-
-  private fun <T> withSystemProperties(properties: Map<String, String>, block: () -> T): T {
-    val previous = properties.keys.associateWith { System.getProperty(it) }
-    properties.forEach { (name, value) -> System.setProperty(name, value) }
-    try {
-      return block()
-    } finally {
-      previous.forEach { (name, value) ->
-        if (value == null) System.clearProperty(name) else System.setProperty(name, value)
-      }
-    }
   }
 
   /** How many errors and how many infos the repository logged, in that order. */
