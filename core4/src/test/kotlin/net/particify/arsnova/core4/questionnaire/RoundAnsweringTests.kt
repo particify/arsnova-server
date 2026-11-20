@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import net.particify.arsnova.core4.common.event.ReceivedEvents
 import net.particify.arsnova.core4.common.exception.InvalidInputException
 import net.particify.arsnova.core4.questionnaire.answer.Answer
 import net.particify.arsnova.core4.questionnaire.answer.AnswerRepository
@@ -99,22 +100,21 @@ class RoundAnsweringTests {
           abstentionsAllowed,
           null)
 
-  /**
-   * The events for [roundId] published while [action] runs. The publisher emits on the calling
-   * thread, but replays events buffered while nobody was subscribed, hence the filter.
-   */
+  /** The events for [roundId] published while [action] runs. */
   private fun answerChangedEventsDuring(
       roundId: UUID,
       action: () -> Unit
   ): List<AnswerChangedEvent> {
-    val events = mutableListOf<AnswerChangedEvent>()
-    val subscription = roundStatsEventPublisher.answerChangedFlux().subscribe { events.add(it) }
-    try {
+    ReceivedEvents(roundStatsEventPublisher.answerChangedFlux(), ::publishSentinel).use {
       action()
-    } finally {
-      subscription.dispose()
+      return it.get().filter { event -> event.roundId == roundId }
     }
-    return events.filter { it.roundId == roundId }
+  }
+
+  private fun publishSentinel(): AnswerChangedEvent {
+    val sentinel = AnswerChangedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())
+    roundStatsEventPublisher.publishAnswerChanged(sentinel)
+    return sentinel
   }
 
   private fun createWordcloudContent(questionnaireId: UUID, duration: Int?): Content =
@@ -359,14 +359,12 @@ class RoundAnsweringTests {
   fun shouldSignalTheFreshRoundWhenDeletingAnswers() {
     val questionnaire = createQuestionnaire(QuestionnaireType.SURVEY)
     val content = createChoiceContent(questionnaire.id!!, null)
-    val events = mutableListOf<AnswerChangedEvent>()
-    val subscription = roundStatsEventPublisher.answerChangedFlux().subscribe { events.add(it) }
-    try {
-      answerService.deleteByContentId(content.id!!)
-      questionnaireService.resetAnswerResultsByQuestionnaireId(questionnaire.id!!)
-    } finally {
-      subscription.dispose()
-    }
+    val events =
+        ReceivedEvents(roundStatsEventPublisher.answerChangedFlux(), ::publishSentinel).use {
+          answerService.deleteByContentId(content.id!!)
+          questionnaireService.resetAnswerResultsByQuestionnaireId(questionnaire.id!!)
+          it.get()
+        }
     val roundIdsSignalled = events.filter { it.contentId == content.id }.map { it.roundId }
     Assertions.assertEquals(2, roundIdsSignalled.size)
     Assertions.assertEquals(

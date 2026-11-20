@@ -5,6 +5,7 @@ package net.particify.arsnova.core4.questionnaire.questionnaire
 
 import java.util.Optional
 import java.util.UUID
+import net.particify.arsnova.core4.common.event.ReceivedEvents
 import net.particify.arsnova.core4.common.exception.InvalidInputException
 import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
@@ -14,6 +15,7 @@ import net.particify.arsnova.core4.questionnaire.questionnaire.api.Questionnaire
 import net.particify.arsnova.core4.questionnaire.questionnaire.api.QuestionnairesChangedEvent
 import net.particify.arsnova.core4.questionnaire.round.Round
 import net.particify.arsnova.core4.questionnaire.round.RoundRepository
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -33,7 +35,19 @@ class QuestionnairePublishingServiceImplTest {
           id = UUID.randomUUID(),
           roomId = UUID.randomUUID(),
           publishingMode = QuestionnairePublishingMode.LIVE)
-  private val listChanges = mutableListOf<QuestionnairesChangedEvent>()
+  private val receivedListChanges =
+      ReceivedEvents(questionnaireEventPublisher.questionnairesChangedFlux()) {
+        val sentinel = Questionnaire(id = UUID.randomUUID(), roomId = UUID.randomUUID())
+        questionnaireEventPublisher.publishQuestionnairesChanged(sentinel)
+        QuestionnairesChangedEvent(sentinel.roomId!!, sentinel.id!!)
+      }
+  private val listChanges: List<QuestionnairesChangedEvent>
+    get() = receivedListChanges.get()
+
+  @AfterEach
+  fun unsubscribe() {
+    receivedListChanges.close()
+  }
 
   init {
     listOf("First", "Second", "Third").forEach {
@@ -56,7 +70,6 @@ class QuestionnairePublishingServiceImplTest {
         .thenAnswer { it.arguments[0] }
     Mockito.`when`(questionnaireRepository.findById(questionnaire.id!!))
         .thenReturn(Optional.of(questionnaire))
-    questionnaireEventPublisher.questionnairesChangedFlux().subscribe { listChanges.add(it) }
   }
 
   @Test

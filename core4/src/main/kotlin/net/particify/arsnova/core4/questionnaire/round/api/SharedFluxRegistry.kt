@@ -5,10 +5,10 @@ package net.particify.arsnova.core4.questionnaire.round.api
 
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicLong
+import net.particify.arsnova.core4.common.event.EventSink
 import org.slf4j.LoggerFactory
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
-import reactor.core.publisher.Sinks
 import reactor.core.scheduler.Schedulers
 
 /**
@@ -44,7 +44,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
   private class SharedFlux<V>(
       val flux: Flux<Computed<V>>,
       val lastSequence: AtomicLong,
-      val joins: Sinks.Many<Unit>,
+      val joins: EventSink<Unit>,
   )
 
   /**
@@ -61,7 +61,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
       shared.flux
           .filter { it.sequence > joinedAfter }
           .map { it.value }
-          .doOnSubscribe { if (joinedAfter > 0) shared.joins.tryEmitNext(Unit) }
+          .doOnSubscribe { if (joinedAfter > 0) shared.joins.publish(Unit) }
     }
   }
 
@@ -77,7 +77,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
    */
   private fun createSharedFlux(key: K, compute: () -> V?, unregister: () -> Unit): SharedFlux<V> {
     val lastSequence = AtomicLong()
-    val joins = Sinks.many().multicast().directBestEffort<Unit>()
+    val joins = EventSink.bestEffort<Unit>("join")
     val sampledChanges: Flux<Boolean> =
         Flux.merge(triggers(key).cast(Any::class.java), joins.asFlux()).sample(sampleInterval).map {
           false
