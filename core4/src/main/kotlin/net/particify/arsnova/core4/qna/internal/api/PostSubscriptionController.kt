@@ -7,7 +7,6 @@ import java.time.Duration
 import java.util.UUID
 import net.particify.arsnova.core4.qna.Post
 import net.particify.arsnova.core4.qna.PostCountSummary
-import net.particify.arsnova.core4.qna.internal.PostRepository
 import net.particify.arsnova.core4.qna.internal.PostServiceImpl
 import org.springframework.graphql.data.method.annotation.Argument
 import org.springframework.graphql.data.method.annotation.SchemaMapping
@@ -22,7 +21,6 @@ import reactor.core.publisher.Mono
 @SchemaMapping(typeName = "Subscription")
 class PostSubscriptionController(
     private val postEventPublisher: PostEventPublisher,
-    private val postRepository: PostRepository,
     private val postServiceImpl: PostServiceImpl
 ) {
 
@@ -53,9 +51,7 @@ class PostSubscriptionController(
   @SubscriptionMapping
   @PreAuthorize("hasPermission(#qnaId, 'Qna', 'read')")
   fun qnaPostReplied(@Argument qnaId: UUID): Flux<CreateReplyEvent> {
-    return postEventPublisher.postReplyCreateFlux().filter {
-      (postRepository.findById(it.postId)).get().qna!!.id == qnaId
-    }
+    return postEventPublisher.postReplyCreateFlux().filter { it.qnaId == qnaId }
   }
 
   @SubscriptionMapping

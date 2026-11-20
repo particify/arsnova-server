@@ -66,16 +66,32 @@ private constructor(
    *
    * Called while the transaction's after-commit callbacks run, the event is lost, since callbacks
    * registered by then are not invoked any more.
+   *
+   * [prepare] runs right before the event is published, outside the sink's lock, e.g. to fill a
+   * cache the subscribers read from. If it fails, the failure is logged and the event published
+   * anyway.
    */
-  fun publishAfterCommit(event: T) {
+  fun publishAfterCommit(event: T, prepare: (T) -> Unit = {}) {
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
           object : TransactionSynchronization {
-            override fun afterCommit() = publish(event)
+            override fun afterCommit() = prepareAndPublish(event, prepare)
           })
     } else {
-      publish(event)
+      prepareAndPublish(event, prepare)
     }
+  }
+
+  // Preparing is an optimization for the subscribers, so whatever it throws must not lose the
+  // event.
+  @Suppress("TooGenericExceptionCaught")
+  private fun prepareAndPublish(event: T, prepare: (T) -> Unit) {
+    try {
+      prepare(event)
+    } catch (e: RuntimeException) {
+      logger.warn("Failed to prepare {} event {}", name, describe(event), e)
+    }
+    publish(event)
   }
 
   fun publish(event: T) {

@@ -9,6 +9,7 @@ import net.particify.arsnova.core4.qna.Reply
 import net.particify.arsnova.core4.qna.event.RepliesDeletedEvent
 import net.particify.arsnova.core4.qna.event.ReplyCreatedEvent
 import net.particify.arsnova.core4.qna.event.ReplyDeletedEvent
+import net.particify.arsnova.core4.qna.exception.PostNotFoundException
 import net.particify.arsnova.core4.qna.exception.ReplyNotFoundException
 import net.particify.arsnova.core4.qna.internal.api.PostEventPublisher
 import org.springframework.context.ApplicationEventPublisher
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service
 
 @Service
 class ReplyServiceImpl(
+    private val postRepository: PostRepository,
     private val replyRepository: ReplyRepository,
     private val postEventPublisher: PostEventPublisher,
     private val applicationEventPublisher: ApplicationEventPublisher
@@ -24,8 +26,10 @@ class ReplyServiceImpl(
 
   @Transactional
   fun create(reply: Reply): Reply {
+    val postId = reply.post!!.id!!
+    reply.post = postRepository.findByIdOrNull(postId) ?: throw PostNotFoundException(postId)
     val persistedReply = replyRepository.save(reply)
-    postEventPublisher.publishReplyCreate(reply.post!!.id!!, persistedReply)
+    postEventPublisher.publishReplyCreate(reply.post!!, persistedReply)
     applicationEventPublisher.publishEvent(ReplyCreatedEvent(persistedReply.id!!))
     return persistedReply
   }
@@ -36,7 +40,7 @@ class ReplyServiceImpl(
     reply.body = body
     val persistedReply = replyRepository.save(reply)
     // Subscribers key the reply by its ID, so re-emitting it under the same ID patches their cache.
-    postEventPublisher.publishReplyCreate(reply.post!!.id!!, persistedReply)
+    postEventPublisher.publishReplyCreate(reply.post!!, persistedReply)
     return persistedReply
   }
 

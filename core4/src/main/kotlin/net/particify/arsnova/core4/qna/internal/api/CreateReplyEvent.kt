@@ -6,4 +6,5 @@ package net.particify.arsnova.core4.qna.internal.api
 import java.util.UUID
 import net.particify.arsnova.core4.qna.Reply
 
-data class CreateReplyEvent(val postId: UUID, val reply: Reply)
+/** Carries the Q&A, so that subscribers can tell whether a reply concerns them without a read. */
+data class CreateReplyEvent(val postId: UUID, val qnaId: UUID, val reply: Reply)

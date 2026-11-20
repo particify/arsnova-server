@@ -3,7 +3,7 @@
  */
 package net.particify.arsnova.core4.qna.internal.api
 
-import java.util.UUID
+import net.particify.arsnova.core4.common.TextRenderingService
 import net.particify.arsnova.core4.common.event.EventSink
 import net.particify.arsnova.core4.qna.Post
 import net.particify.arsnova.core4.qna.Reply
@@ -12,7 +12,7 @@ import reactor.core.publisher.Flux
 
 @Suppress("TooManyFunctions")
 @Component
-class PostEventPublisher {
+class PostEventPublisher(private val textRenderingService: TextRenderingService) {
   private val createPostSink = EventSink.create<Post>("post created") { it.id }
   private val deletePostSink = EventSink.create<Post>("post deleted") { it.id }
   private val acceptPostSink = EventSink.create<Post>("post accepted") { it.id }
@@ -23,7 +23,7 @@ class PostEventPublisher {
   private val votePostSink = EventSink.create<Post>("post voted") { it.id }
 
   fun publishPostCreated(post: Post) {
-    createPostSink.publish(post)
+    createPostSink.publishAfterCommit(post)
   }
 
   fun postCreatedFlux(): Flux<Post> {
@@ -31,7 +31,7 @@ class PostEventPublisher {
   }
 
   fun publishPostDeleted(post: Post) {
-    deletePostSink.publish(post)
+    deletePostSink.publishAfterCommit(post)
   }
 
   fun postDeletedFlux(): Flux<Post> {
@@ -39,7 +39,7 @@ class PostEventPublisher {
   }
 
   fun publishPostAccepted(post: Post) {
-    acceptPostSink.publish(post)
+    acceptPostSink.publishAfterCommit(post)
   }
 
   fun postAcceptedFlux(): Flux<Post> {
@@ -47,15 +47,22 @@ class PostEventPublisher {
   }
 
   fun publishPostRejected(post: Post) {
-    rejectPostSink.publish(post)
+    rejectPostSink.publishAfterCommit(post)
   }
 
   fun postRejectedFlux(): Flux<Post> {
     return rejectPostSink.asFlux()
   }
 
-  fun publishReplyCreate(postId: UUID, reply: Reply) {
-    createReplySink.publish(CreateReplyEvent(postId, reply))
+  /**
+   * Renders the reply's body before the event is delivered, so that subscribers selecting
+   * `bodyRendered` read it from the cache rather than each calling the formatting service while the
+   * event is delivered.
+   */
+  fun publishReplyCreate(post: Post, reply: Reply) {
+    createReplySink.publishAfterCommit(CreateReplyEvent(post.id!!, post.qna!!.id!!, reply)) {
+      textRenderingService.renderText(it.reply.body)
+    }
   }
 
   fun postReplyCreateFlux(): Flux<CreateReplyEvent> {
@@ -63,7 +70,7 @@ class PostEventPublisher {
   }
 
   fun publishPostMarkedFavorite(post: Post) {
-    markedPostFavoriteSink.publish(post)
+    markedPostFavoriteSink.publishAfterCommit(post)
   }
 
   fun postMarkedFavoriteFlux(): Flux<Post> {
@@ -71,7 +78,7 @@ class PostEventPublisher {
   }
 
   fun publishPostMarkedCorrect(post: Post) {
-    markedPostCorrectSink.publish(post)
+    markedPostCorrectSink.publishAfterCommit(post)
   }
 
   fun postMarkedCorrectFlux(): Flux<Post> {
@@ -79,7 +86,7 @@ class PostEventPublisher {
   }
 
   fun publishPostVoted(post: Post) {
-    votePostSink.publish(post)
+    votePostSink.publishAfterCommit(post)
   }
 
   fun postVotedFlux(): Flux<Post> {

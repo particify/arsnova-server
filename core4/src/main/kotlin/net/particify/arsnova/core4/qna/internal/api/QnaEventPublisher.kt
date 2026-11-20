@@ -14,7 +14,7 @@ class QnaEventPublisher {
   private val updateActivePostSink = EventSink.create<Qna>("active post updated") { it.id }
 
   fun publishQnaStateChanged(qna: Qna) {
-    updateQnaStateSink.publish(qna)
+    updateQnaStateSink.publishAfterCommit(qna)
   }
 
   fun qnaStateChangedFlux(): Flux<Qna> {
@@ -22,7 +22,7 @@ class QnaEventPublisher {
   }
 
   fun publishUpdatedActivePost(qna: Qna) {
-    updateActivePostSink.publish(qna)
+    updateActivePostSink.publishAfterCommit(qna)
   }
 
   fun activePostUpdatedFlux(): Flux<Qna> {
