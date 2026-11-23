@@ -54,6 +54,7 @@ dependencies {
   implementation(libs.thymeleaf.spring)
   implementation(libs.altcha)
   implementation(libs.bucket4j)
+  implementation(libs.caffeine)
   implementation(libs.zxcvbn)
   compileOnly(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
   compileOnly(libs.postgresql)

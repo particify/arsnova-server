@@ -104,6 +104,9 @@ mail:
   verification-uri-pattern: /user/{0}/verify?code={1}&expires={2}
   password-reset-uri-pattern: /password-reset/{0}
 
+cache:
+  specs: {}
+
 common:
   text-rendering:
     enabled: true
