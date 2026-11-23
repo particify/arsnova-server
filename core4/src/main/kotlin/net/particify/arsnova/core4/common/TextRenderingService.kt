@@ -6,10 +6,17 @@ package net.particify.arsnova.core4.common
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
+const val RENDERED_TEXTS_CACHE = "rendered-texts"
+
+/**
+ * Renders texts through the formatting service. The rendering of a text depends on nothing but the
+ * text and the options, so it is cached by those, and a failed rendering is not cached.
+ */
 @Service
 class TextRenderingService(properties: TextRenderingProperties) {
   companion object {
@@ -25,6 +32,7 @@ class TextRenderingService(properties: TextRenderingProperties) {
           }
           .build()
 
+  @Cacheable(RENDERED_TEXTS_CACHE, unless = "#result == null")
   fun renderText(
       unrenderedText: String?,
       textRenderingOptions: TextRenderingOptions = TextRenderingOptions()

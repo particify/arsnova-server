@@ -105,7 +105,8 @@ mail:
   password-reset-uri-pattern: /password-reset/{0}
 
 cache:
-  specs: {}
+  specs:
+    rendered-texts: expireAfterWrite=4h,maximumSize=10000
 
 common:
   text-rendering:
