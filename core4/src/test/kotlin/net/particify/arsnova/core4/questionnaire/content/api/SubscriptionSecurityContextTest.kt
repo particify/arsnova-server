@@ -11,6 +11,8 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
+import net.particify.arsnova.core4.questionnaire.content.ContentPermissionEvaluator
+import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.SolutionVisibility
 import net.particify.arsnova.core4.questionnaire.questionnaire.Questionnaire
 import org.junit.jupiter.api.AfterEach
@@ -47,7 +49,11 @@ private val TIMEOUT = Duration.ofSeconds(10)
  */
 class SubscriptionSecurityContextTest {
   private val permissionEvaluator = Mockito.mock(PermissionEvaluator::class.java)
-  private val controller = ContentFormatDataController(SolutionVisibility(permissionEvaluator))
+  private val controller =
+      ContentFormatDataController(
+          SolutionVisibility(
+              permissionEvaluator,
+              ContentPermissionEvaluator(Mockito.mock(ContentRepository::class.java))))
   private val emissionAuthentication = AtomicReference<Authentication?>()
   private val content =
       Content(

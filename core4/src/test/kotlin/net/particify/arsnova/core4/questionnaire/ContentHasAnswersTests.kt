@@ -78,10 +78,11 @@ class ContentHasAnswersTests {
     val secondRound = roundService.startNewRound(answered.id!!)
     Assertions.assertEquals(2, secondRound.roundNo)
 
-    val result = contentAnswersFieldController.hasAnswers(listOf(answered, unanswered))
+    val result =
+        contentAnswersFieldController.findHasAnswers(listOf(answered.id!!, unanswered.id!!))
 
-    Assertions.assertEquals(true, result[answered])
-    Assertions.assertEquals(false, result[unanswered])
+    Assertions.assertEquals(true, result[answered.id])
+    Assertions.assertEquals(false, result[unanswered.id])
   }
 
   /** What an answer was given under is locked, while the labels of the options stay editable. */

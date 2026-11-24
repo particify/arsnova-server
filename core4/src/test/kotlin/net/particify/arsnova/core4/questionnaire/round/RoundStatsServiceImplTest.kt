@@ -20,6 +20,8 @@ import net.particify.arsnova.core4.questionnaire.content.BinaryContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentFormatData
+import net.particify.arsnova.core4.questionnaire.content.ContentPermissionEvaluator
+import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.NumericContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.PrioritizationContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.ScaleContentFormatData
@@ -46,7 +48,11 @@ class RoundStatsServiceImplTest {
   private val permissionEvaluator = Mockito.mock(PermissionEvaluator::class.java)
   private val roundStatsService =
       RoundStatsServiceImpl(
-          roundServiceImpl, answerServiceImpl, SolutionVisibility(permissionEvaluator))
+          roundServiceImpl,
+          answerServiceImpl,
+          SolutionVisibility(
+              permissionEvaluator,
+              ContentPermissionEvaluator(Mockito.mock(ContentRepository::class.java))))
   private val reader = TestingAuthenticationToken("user", null, "ROLE_USER")
 
   private fun givenRound(

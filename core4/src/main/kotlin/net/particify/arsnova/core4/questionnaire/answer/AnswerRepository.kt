@@ -46,6 +46,11 @@ interface AnswerRepository : JpaRepository<Answer, UUID> {
 
   fun countByRoundIdAndHiddenFalseAndResult(roundId: UUID, result: AnswerResultState): Int
 
+  @Query(
+      "SELECT a.result, COUNT(a) FROM Answer a WHERE a.round.id = :roundId AND a.hidden = false " +
+          "GROUP BY a.result")
+  fun countByRoundIdAndHiddenFalseGroupByResult(roundId: UUID): List<Tuple>
+
   /** Hidden answers count too: they are still answers an edit would reinterpret. */
   @Query("SELECT DISTINCT a.round.content.id FROM Answer a WHERE a.round.content.id IN :contentIds")
   fun findContentIdsWithAnswers(contentIds: Collection<UUID>): Set<UUID>

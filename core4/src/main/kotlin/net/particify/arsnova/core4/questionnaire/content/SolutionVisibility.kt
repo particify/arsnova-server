@@ -14,7 +14,10 @@ import org.springframework.stereotype.Component
  * room, as in v3.
  */
 @Component
-class SolutionVisibility(private val permissionEvaluator: PermissionEvaluator) {
+class SolutionVisibility(
+    private val permissionEvaluator: PermissionEvaluator,
+    private val contentPermissionEvaluator: ContentPermissionEvaluator
+) {
   fun maySeeSolution(content: Content): Boolean =
       maySeeSolution(content, SecurityContextHolder.getContext().authentication)
 
@@ -23,8 +26,8 @@ class SolutionVisibility(private val permissionEvaluator: PermissionEvaluator) {
    * context, like the emissions of a subscription.
    */
   fun maySeeSolution(content: Content, authentication: Authentication?): Boolean {
-    val questionnaire = content.questionnaire ?: return false
-    return questionnaire.correctOptionsPublished == true ||
+    if (content.questionnaire == null) return false
+    return contentPermissionEvaluator.isSolutionPublishedToParticipants(content) ||
         isPrivileged(permissionEvaluator, content, authentication)
   }
 

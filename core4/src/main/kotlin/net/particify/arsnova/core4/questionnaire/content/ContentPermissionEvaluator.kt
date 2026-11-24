@@ -74,6 +74,13 @@ class ContentPermissionEvaluator(
   fun areStatisticsPublishedToParticipants(content: Content): Boolean =
       areStatisticsPublished(content, content.questionnaire!!)
 
+  /**
+   * Whether participants may see the solution of [content], decided from the entity alone. There is
+   * no permission for it: everyone else who may read the content sees it, see [SolutionVisibility].
+   */
+  fun isSolutionPublishedToParticipants(content: Content): Boolean =
+      content.questionnaire?.correctOptionsPublished == true
+
   override fun findOneByKey(key: Any): Content {
     check(key is UUID) { "Excepted key to be of type UUID." }
     return contentRepository.findByIdOrNull(key) ?: throw ContentNotFoundException(key)

@@ -18,7 +18,10 @@ private val ROOM_ID = UUID.randomUUID()
 
 class SolutionVisibilityTest {
   private val permissionEvaluator = Mockito.mock(PermissionEvaluator::class.java)
-  private val solutionVisibility = SolutionVisibility(permissionEvaluator)
+  private val solutionVisibility =
+      SolutionVisibility(
+          permissionEvaluator,
+          ContentPermissionEvaluator(Mockito.mock(ContentRepository::class.java)))
   private val authentication = TestingAuthenticationToken("user", null, "ROLE_USER")
 
   @AfterEach

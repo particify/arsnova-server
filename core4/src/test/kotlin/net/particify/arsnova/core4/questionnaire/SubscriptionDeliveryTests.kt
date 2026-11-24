@@ -6,6 +6,7 @@ package net.particify.arsnova.core4.questionnaire
 import graphql.ExecutionResult
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.TestcontainersConfiguration
 import net.particify.arsnova.core4.questionnaire.answer.AnswerServiceImpl
@@ -17,6 +18,8 @@ import net.particify.arsnova.core4.questionnaire.questionnaire.Questionnaire
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePublishingServiceImpl
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireServiceImpl
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireType
+import net.particify.arsnova.core4.room.RoomRole
+import net.particify.arsnova.core4.room.internal.MembershipServiceImpl
 import net.particify.arsnova.core4.user.UserService
 import net.particify.arsnova.core4.user.authenticationOf
 import org.junit.jupiter.api.AfterEach
@@ -54,6 +57,7 @@ class SubscriptionDeliveryTests {
   @Autowired lateinit var answerService: AnswerServiceImpl
   @Autowired lateinit var contentService: ContentServiceImpl
   @Autowired lateinit var graphQlService: ExecutionGraphQlService
+  @Autowired lateinit var membershipService: MembershipServiceImpl
   @Autowired lateinit var publishingService: QuestionnairePublishingServiceImpl
   @Autowired lateinit var questionnaireService: QuestionnaireServiceImpl
   @Autowired lateinit var transactionTemplate: TransactionTemplate
@@ -130,6 +134,118 @@ class SubscriptionDeliveryTests {
     val update = updates.get(DELIVERY_TIMEOUT.toSeconds(), TimeUnit.SECONDS)!!
     Assertions.assertEquals(content.id.toString(), update["id"])
   }
+
+  /**
+   * A subscription keeps one data loader registry for its whole lifetime, so a value cached by the
+   * first update must not be handed out again for a later one.
+   */
+  @Test
+  fun shouldDeliverTheCurrentHasAnswersOnEveryUpdate() {
+    val content = presentedContent()
+    val updates = LinkedBlockingQueue<Map<*, *>>()
+    val subscription =
+        subscribe(
+                """
+                subscription {
+                  questionnaireContentUpdated(questionnaireId: "${content.questionnaire!!.id}") {
+                    answerCount
+                    hasAnswers
+                  }
+                }
+                """
+                    .trimIndent())
+            .map { it.getValue("questionnaireContentUpdated") as Map<*, *> }
+            .subscribe { updates.add(it) }
+    try {
+      answerWithSlowCommit(content)
+      Assertions.assertEquals(
+          mapOf("answerCount" to 1, "hasAnswers" to true),
+          nextUpdate(updates) { it["answerCount"] == 1 })
+
+      answerService.deleteByContentId(content.id!!)
+      Assertions.assertEquals(
+          mapOf("answerCount" to 0, "hasAnswers" to false),
+          nextUpdate(updates) { it["answerCount"] == 0 })
+    } finally {
+      subscription.dispose()
+    }
+  }
+
+  /**
+   * A participant is handed the counts once the questionnaire publishes its statistics, and the
+   * correct answers once it publishes the solution, while the owner sees both throughout.
+   */
+  @Test
+  fun shouldDeliverTheCountsAsEachSubscriberMaySeeThem() {
+    val content = presentedContent()
+    val questionnaireId = content.questionnaire!!.id!!
+    questionnaireService.update(questionnaireId, null, true, null, null, false, null)
+    val ownerUpdates = LinkedBlockingQueue<Map<*, *>>()
+    val participantUpdates = LinkedBlockingQueue<Map<*, *>>()
+    val subscriptions =
+        listOf(
+            subscribeToCounts(content, ownerUpdates),
+            asParticipant { subscribeToCounts(content, participantUpdates) })
+    try {
+      answerAsNewUser(content)
+      Assertions.assertEquals(counts(1, 1), nextUpdate(ownerUpdates) { true })
+      Assertions.assertEquals(counts(null, null), nextUpdate(participantUpdates) { true })
+
+      questionnaireService.update(questionnaireId, null, null, null, true, null, null)
+      answerAsNewUser(content)
+      Assertions.assertEquals(counts(2, null), nextUpdate(participantUpdates) { true })
+
+      questionnaireService.update(questionnaireId, null, null, null, null, true, null)
+      answerAsNewUser(content)
+      Assertions.assertEquals(counts(3, 3), nextUpdate(participantUpdates) { true })
+      Assertions.assertEquals(counts(3, 3), nextUpdate(ownerUpdates) { it["answerCount"] == 3 })
+    } finally {
+      subscriptions.forEach { it.dispose() }
+    }
+  }
+
+  private fun counts(answerCount: Int?, correctAnswerCount: Int?) =
+      mapOf(
+          "answerCount" to answerCount,
+          "abstentionCount" to answerCount?.let { 0 },
+          "correctAnswerCount" to correctAnswerCount)
+
+  private fun subscribeToCounts(content: Content, updates: LinkedBlockingQueue<Map<*, *>>) =
+      subscribe(
+              """
+              subscription {
+                questionnaireContentUpdated(questionnaireId: "${content.questionnaire!!.id}") {
+                  answerCount
+                  abstentionCount
+                  correctAnswerCount
+                }
+              }
+              """
+                  .trimIndent())
+          .map { it.getValue("questionnaireContentUpdated") as Map<*, *> }
+          .subscribe { updates.add(it) }
+
+  private fun <T> asParticipant(action: () -> T): T {
+    val owner = SecurityContextHolder.getContext().authentication
+    val participant = userService.createAccount()
+    membershipService.join(ROOM_ID, participant, RoomRole.PARTICIPANT)
+    SecurityContextHolder.getContext().authentication = authenticationOf(participant)
+    try {
+      return action()
+    } finally {
+      SecurityContextHolder.getContext().authentication = owner
+    }
+  }
+
+  private fun answerAsNewUser(content: Content) {
+    asParticipant {
+      answerService.createAnswer(content.activeRound!!.id!!, ChoiceAnswerFormatData(listOf(0)))
+    }
+  }
+
+  private fun nextUpdate(updates: LinkedBlockingQueue<Map<*, *>>, matches: (Map<*, *>) -> Boolean) =
+      generateSequence { updates.poll(DELIVERY_TIMEOUT.toSeconds(), TimeUnit.SECONDS) }
+          .first(matches)
 
   private fun subscribeToContentRounds(questionnaireId: UUID): Flux<Map<*, *>> =
       subscribe(
