@@ -9,6 +9,12 @@ import org.springframework.security.core.userdetails.UserDetailsService
 interface UserService : UserDetailsService {
   fun loadUserById(id: UUID): User?
 
+  /**
+   * Loads what authorization needs of an account, which may be cached for up to 30 seconds. A
+   * change made through this instance evicts it at once.
+   */
+  fun loadAuthenticatedUserById(id: UUID): AuthenticatedUser?
+
   /** @throws net.particify.arsnova.core4.user.exception.UserNotFoundException */
   fun getUserById(id: UUID): User
 

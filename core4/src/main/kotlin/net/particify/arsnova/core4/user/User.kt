@@ -7,6 +7,7 @@ import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
+import jakarta.persistence.EntityListeners
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.JoinTable
@@ -19,6 +20,7 @@ import java.util.UUID
 import net.particify.arsnova.core4.common.AuditMetadata
 import net.particify.arsnova.core4.common.LanguageIso639
 import net.particify.arsnova.core4.common.UuidGenerator
+import net.particify.arsnova.core4.user.internal.AuthenticatedUserCacheEviction
 import net.particify.arsnova.core4.user.internal.ExternalLogin
 import net.particify.arsnova.core4.user.internal.VERIFICATION_MAX_ERRORS
 import org.hibernate.annotations.JdbcTypeCode
@@ -30,6 +32,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.userdetails.UserDetails
 
 @Entity
+@EntityListeners(AuthenticatedUserCacheEviction::class)
 @Table(schema = "`user`")
 @SoftDelete
 @Suppress("LongParameterList")
