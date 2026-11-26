@@ -22,7 +22,6 @@ import net.particify.arsnova.core4.system.migration.v3.Answer as AnswerV3
 import net.particify.arsnova.core4.system.migration.v3.Content as ContentV3
 import net.particify.arsnova.core4.system.migration.v3.ContentGroup as ContentGroupV3
 import net.particify.arsnova.core4.system.migration.v3.ContentGroupTemplate as ContentGroupTemplateV3
-import net.particify.arsnova.core4.system.migration.v3.MigrationHelper.typeReference
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.stereotype.Component
@@ -296,12 +295,17 @@ class QuestionnaireMigrator(
               .uri { it.path("/_design/Answer/_view/by_contentid_creatorid_round/queries").build() }
               .body(mapOf("queries" to pages.map { it.query() }))
               .retrieve()
-              .body(typeReference<CouchdbQueriesResponse<AnswerV3>>())!!
+              .body(CouchdbQueriesResponse::class.java)!!
               .results
       pages =
           pages.zip(results).mapNotNull { (page, result) ->
             val rows = result.rows
-            answers.getValue(page.contentId).addAll(rows.take(COUCHDB_RESULT_LIMIT).map { it.doc })
+            answers
+                .getValue(page.contentId)
+                .addAll(
+                    rows.take(COUCHDB_RESULT_LIMIT).map {
+                      couchdbMigrator.toDocument<AnswerV3>(it.doc)
+                    })
             rows.getOrNull(COUCHDB_RESULT_LIMIT)?.let { next ->
               AnswerPage(page.contentId, next.key!!, next.id)
             }

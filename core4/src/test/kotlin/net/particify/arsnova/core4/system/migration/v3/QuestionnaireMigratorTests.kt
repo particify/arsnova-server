@@ -50,20 +50,51 @@ class QuestionnaireMigratorTests : MigrationIntegrationTests() {
               generatedAnswer(
                   2 * GENERATED_ID_OFFSET + 2, generatedContents[2], sharedAnswerer, "2026-01-02"))
 
+  private val nulSeries = id('c', GENERATED_ID_OFFSET + 2)
+  private val nulContents =
+      listOf(
+          mapOf(
+              "_id" to id('d', GENERATED_ID_OFFSET + 4),
+              "body" to "Choice",
+              "format" to "CHOICE",
+              "options" to listOf(mapOf("label" to "Ye\u0000s"), mapOf("label" to "No")),
+              "state" to mapOf("round" to 1),
+              "type" to "Content"),
+          mapOf(
+              "_id" to id('d', GENERATED_ID_OFFSET + 5),
+              "body" to "Text",
+              "format" to "TEXT",
+              "state" to mapOf("round" to 1),
+              "type" to "Content"))
+  private val nulAnswer =
+      mapOf(
+          "_id" to id('9', 3 * GENERATED_ID_OFFSET + 1),
+          "creationTimestamp" to "2026-01-01T10:00:00.000+00:00",
+          "contentId" to id('d', GENERATED_ID_OFFSET + 5),
+          "creatorId" to id('b', 2),
+          "format" to "TEXT",
+          "round" to 1,
+          "body" to "Hel\u0000lo",
+          "type" to "Answer")
+
   @BeforeAll
   fun migrate() {
     listOf(1, 2, 3).forEach { createUser(uuid('b', it)) }
     createRoom(uuid('a', 1), uuid('b', 1))
     createRoom(uuid('a', 5), uuid('b', 1))
-    couchdbStub.addDocuments("Content", generatedContents.map { generatedContent(it) })
-    couchdbStub.addDocuments("Answer", generatedAnswers)
-    couchdbStub.addDocuments("ContentGroup", listOf(generatedSeries()))
+    couchdbStub.addDocuments(
+        "Content", generatedContents.map { generatedContent(it) } + nulContents)
+    couchdbStub.addDocuments("Answer", generatedAnswers + nulAnswer)
+    couchdbStub.addDocuments("ContentGroup", listOf(generatedSeries(), nulSeries()))
     try {
       createBean<QuestionnaireMigrator>().migrate()
     } finally {
-      couchdbStub.removeDocuments("Content", generatedContents)
-      couchdbStub.removeDocuments("Answer", generatedAnswers.map { it["_id"] as String })
-      couchdbStub.removeDocuments("ContentGroup", listOf(id('c', GENERATED_ID_OFFSET + 1)))
+      couchdbStub.removeDocuments(
+          "Content", generatedContents + nulContents.map { it["_id"] as String })
+      couchdbStub.removeDocuments(
+          "Answer", (generatedAnswers + nulAnswer).map { it["_id"] as String })
+      couchdbStub.removeDocuments(
+          "ContentGroup", listOf(id('c', GENERATED_ID_OFFSET + 1), nulSeries))
     }
   }
 
@@ -383,6 +414,26 @@ class QuestionnaireMigratorTests : MigrationIntegrationTests() {
     }
   }
 
+  @Test
+  fun shouldRemoveNulCharacters() {
+    Assertions.assertEquals(
+        listOf("Nul series"),
+        strings(
+            "SELECT name FROM questionnaire.questionnaire WHERE id = :id",
+            UuidHelper.stringToUuid(nulSeries)!!))
+    Assertions.assertEquals(
+        listOf("Yes"),
+        strings(
+            "SELECT format_data->'options'->>0 FROM questionnaire.content WHERE id = :id",
+            uuid('d', GENERATED_ID_OFFSET + 4)))
+    Assertions.assertEquals(
+        listOf("Hello"),
+        strings(
+            "SELECT a.format_data->>'body' FROM questionnaire.answer a " +
+                "JOIN questionnaire.round r ON r.id = a.round_id WHERE r.content_id = :id",
+            uuid('d', GENERATED_ID_OFFSET + 5)))
+  }
+
   private fun generatedContent(id: String) =
       mapOf(
           "_id" to id,
@@ -410,6 +461,15 @@ class QuestionnaireMigratorTests : MigrationIntegrationTests() {
           "roomId" to id('a', 5),
           "name" to "Generated series",
           "contentIds" to generatedContents,
+          "published" to true,
+          "type" to "ContentGroup")
+
+  private fun nulSeries() =
+      mapOf(
+          "_id" to nulSeries,
+          "roomId" to id('a', 5),
+          "name" to "Nul\u0000 series",
+          "contentIds" to nulContents.map { it["_id"] },
           "published" to true,
           "type" to "ContentGroup")
 

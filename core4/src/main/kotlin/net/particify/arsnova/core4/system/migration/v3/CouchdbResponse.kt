@@ -3,7 +3,12 @@
  */
 package net.particify.arsnova.core4.system.migration.v3
 
-/** A response of a view, whose rows carry the [Row.key] and [Row.id] a following page starts at. */
-data class CouchdbResponse<T : Entity>(val rows: List<Row<T>>) {
-  data class Row<T>(val doc: T, val id: String? = null, val key: Any? = null)
+import tools.jackson.databind.JsonNode
+
+/**
+ * A response of a view, whose rows carry the [Row.key] and [Row.id] a following page starts at. The
+ * documents are converted one by one, see [CouchdbMigrator.toDocument].
+ */
+data class CouchdbResponse(val rows: List<Row>) {
+  data class Row(val doc: JsonNode, val id: String? = null, val key: Any? = null)
 }

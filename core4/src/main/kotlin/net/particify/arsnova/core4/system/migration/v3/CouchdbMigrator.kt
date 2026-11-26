@@ -7,16 +7,17 @@ import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import kotlin.collections.chunked
-import kotlin.collections.forEach
-import net.particify.arsnova.core4.system.migration.v3.MigrationHelper.typeReference
 import org.hibernate.Session
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 
 const val COUCHDB_RESULT_LIMIT = 200
 const val COUCHDB_PROGRESS_INTERVAL = COUCHDB_RESULT_LIMIT * 5
@@ -38,36 +39,35 @@ class CouchdbMigrator(
           }
           .build()
 
-  final inline fun <reified T : Entity> migrate(fn: (doc: T) -> Any?) {
-    val design = T::class.simpleName
-    var startKey = "\"\""
+  /** Configured like the converter [couchdbClient] reads its responses with. */
+  private val documentMapper: JsonMapper = JacksonJsonHttpMessageConverter().mapper
+
+  private var strippedDocuments = 0
+
+  final inline fun <reified T : Entity> migrate(noinline fn: (doc: T) -> Any?) =
+      migrate(T::class.java, fn)
+
+  fun <T : Entity> migrate(type: Class<T>, fn: (doc: T) -> Any?) {
+    val design = type.simpleName
+    var startKey: String? = "\"\""
     var count = 0
+    strippedDocuments = 0
     val migrationStart = Instant.now()
     entityManager.unwrap<Session>(Session::class.java).jdbcBatchSize = JDBC_BATCH_SIZE
-    do {
-      val result = queryData<T>(startKey)
-      result.rows.take(COUCHDB_RESULT_LIMIT).chunked(JDBC_BATCH_SIZE).forEach { chunk ->
-        chunk.forEach {
-          logger.trace("Migrating {} {}...", design, it.doc.id)
-          val entityOrEntities = fn(it.doc)
-          if (entityOrEntities is Iterable<*>) {
-            entityOrEntities.forEach(entityManager::persist)
-          } else if (entityOrEntities != null) {
-            entityManager.persist(entityOrEntities)
-          }
-        }
-        val flushStart = Instant.now()
-        entityManager.flush()
-        entityManager.clear()
-        logger.debug("Flush took {} ms.", flushStart.until(Instant.now(), ChronoUnit.MILLIS))
+    while (startKey != null) {
+      val rows = queryData(design, startKey).rows
+      rows.take(COUCHDB_RESULT_LIMIT).chunked(JDBC_BATCH_SIZE).forEach {
+        migrateChunk(type, it, fn)
       }
-      count += result.rows.size.coerceAtMost(COUCHDB_RESULT_LIMIT)
+      count += rows.size.coerceAtMost(COUCHDB_RESULT_LIMIT)
       if (count % COUCHDB_PROGRESS_INTERVAL == 0) {
         logger.info("Migration progress: {} {} documents migrated.", count, design)
       }
-      if (result.rows.size > COUCHDB_RESULT_LIMIT)
-          startKey = "\"" + result.rows[COUCHDB_RESULT_LIMIT].doc.id + "\""
-    } while (result.rows.size > COUCHDB_RESULT_LIMIT)
+      startKey = rows.getOrNull(COUCHDB_RESULT_LIMIT)?.let { "\"" + documentId(it.doc) + "\"" }
+    }
+    if (strippedDocuments > 0) {
+      logger.warn("NUL characters removed from {} {} documents.", strippedDocuments, design)
+    }
     logger.info(
         "Migration of {} {} documents completed in {} seconds.",
         count,
@@ -75,22 +75,69 @@ class CouchdbMigrator(
         migrationStart.until(Instant.now(), ChronoUnit.SECONDS))
   }
 
+  private fun <T : Entity> migrateChunk(
+      type: Class<T>,
+      chunk: List<CouchdbResponse.Row>,
+      fn: (doc: T) -> Any?
+  ) {
+    chunk.forEach {
+      logger.trace("Migrating {} {}...", type.simpleName, documentId(it.doc))
+      persist(fn(toDocument(it.doc, type)))
+    }
+    val flushStart = Instant.now()
+    entityManager.flush()
+    entityManager.clear()
+    logger.debug("Flush took {} ms.", flushStart.until(Instant.now(), ChronoUnit.MILLIS))
+  }
+
+  private fun persist(entityOrEntities: Any?) {
+    if (entityOrEntities is Iterable<*>) {
+      entityOrEntities.forEach(entityManager::persist)
+    } else if (entityOrEntities != null) {
+      entityManager.persist(entityOrEntities)
+    }
+  }
+
   /** The documents with the [ids], in that order. IDs without a document are left out. */
-  final inline fun <reified T : Entity> fetchByIds(ids: Collection<String>): List<T> {
+  final inline fun <reified T : Entity> fetchByIds(ids: Collection<String>): List<T> =
+      fetchByIds(ids, T::class.java)
+
+  fun <T : Entity> fetchByIds(ids: Collection<String>, type: Class<T>): List<T> {
     if (ids.isEmpty()) return listOf()
     return couchdbClient
         .post()
         .uri { it.path("/_all_docs").queryParam("include_docs", true).build() }
         .body(mapOf("keys" to ids))
         .retrieve()
-        .body(typeReference<CouchdbDocsResponse<T>>())!!
+        .body(CouchdbDocsResponse::class.java)!!
         .rows
-        .mapNotNull { it.doc }
+        // A deleted document has a row whose document is null.
+        .mapNotNull { row -> row.doc?.takeIf { it.isObject } }
+        .map { toDocument(it, type) }
   }
 
-  @PublishedApi
-  internal final inline fun <reified T : Entity> queryData(startKey: String): CouchdbResponse<T> {
-    val design = T::class.simpleName
+  final inline fun <reified T : Entity> toDocument(node: JsonNode): T =
+      toDocument(node, T::class.java)
+
+  /**
+   * Converts each document on its own, so that one which does not fit the model fails alone and is
+   * named. NUL is removed from its strings first, as PostgreSQL rejects it in text and jsonb.
+   */
+  fun <T : Entity> toDocument(node: JsonNode, type: Class<T>): T {
+    if (NulCharacters.strip(node)) {
+      strippedDocuments++
+      logger.warn("NUL characters removed from {} {}.", type.simpleName, documentId(node))
+    }
+    return try {
+      documentMapper.treeToValue(node, type)
+    } catch (e: JacksonException) {
+      throw InvalidDocumentException(type.simpleName, documentId(node), e)
+    }
+  }
+
+  private fun documentId(node: JsonNode): String = node.path("_id").asString()
+
+  private fun queryData(design: String, startKey: String): CouchdbResponse {
     logger.trace(
         "Loading CouchDB data for migration (design: {}, startkey: {})...", design, startKey)
     val queryStart = Instant.now()
@@ -107,9 +154,9 @@ class CouchdbMigrator(
                     .build()
               }
               .retrieve()
-              .body(typeReference<CouchdbResponse<T>>())!!
+              .body(CouchdbResponse::class.java)!!
         } catch (e: RestClientException) {
-          logger.error("Failed to parse {} document (startkey: {})", design, startKey)
+          logger.error("Failed to load {} documents (startkey: {})", design, startKey)
           throw e
         }
     logger.debug("Query took {} ms.", queryStart.until(Instant.now(), ChronoUnit.MILLIS))

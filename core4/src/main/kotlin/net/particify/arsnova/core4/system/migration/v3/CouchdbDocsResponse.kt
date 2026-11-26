@@ -3,7 +3,9 @@
  */
 package net.particify.arsnova.core4.system.migration.v3
 
+import tools.jackson.databind.JsonNode
+
 /** A response of `_all_docs`, whose rows carry no document for an ID which has none. */
-data class CouchdbDocsResponse<T : Entity>(val rows: List<Row<T>>) {
-  data class Row<T>(val doc: T? = null)
+data class CouchdbDocsResponse(val rows: List<Row>) {
+  data class Row(val doc: JsonNode? = null)
 }

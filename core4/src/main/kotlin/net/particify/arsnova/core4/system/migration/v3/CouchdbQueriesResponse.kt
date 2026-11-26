@@ -4,4 +4,4 @@
 package net.particify.arsnova.core4.system.migration.v3
 
 /** A response of a view's `queries` endpoint, with one result per query, in their order. */
-data class CouchdbQueriesResponse<T : Entity>(val results: List<CouchdbResponse<T>>)
+data class CouchdbQueriesResponse(val results: List<CouchdbResponse>)
