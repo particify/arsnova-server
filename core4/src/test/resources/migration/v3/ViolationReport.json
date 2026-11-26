@@ -1,0 +1,35 @@
+[
+  {
+    "_id": "20000000000000000000000000000011",
+    "type": "ViolationReport",
+    "targetType": "Room",
+    "targetId": "a0000000000000000000000000000011",
+    "reason": "ADVERTISING",
+    "description": "Spam",
+    "creatorId": "b0000000000000000000000000000011",
+    "decision": "INVALID",
+    "creationTimestamp": "2025-04-01T10:00:00.000+00:00",
+    "updateTimestamp": "2025-04-02T10:00:00.000+00:00"
+  },
+  {
+    "_id": "20000000000000000000000000000012",
+    "type": "ViolationReport",
+    "targetType": "ContentGroupTemplate",
+    "targetId": "f0000000000000000000000000000001",
+    "reason": "COPYRIGHT",
+    "description": "Copied",
+    "creatorId": "b0000000000000000000000000000019",
+    "decision": "REMOVAL",
+    "creationTimestamp": "2025-04-03T10:00:00.000+00:00"
+  },
+  {
+    "_id": "20000000000000000000000000000013",
+    "type": "ViolationReport",
+    "targetType": "Comment",
+    "targetId": "a0000000000000000000000000000011",
+    "reason": "OTHER",
+    "description": "Unknown",
+    "creatorId": "b0000000000000000000000000000011",
+    "creationTimestamp": "2025-04-04T10:00:00.000+00:00"
+  }
+]

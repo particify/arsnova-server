@@ -19,7 +19,7 @@ private const val ANSWER_QUERIES = "/_design/Answer/_view/by_contentid_creatorid
 /**
  * Answers the CouchDB requests of the migration from [MigrationFixtures]: the `by_id` views, the
  * `queries` endpoint of the answer view and `_all_docs` by keys. Other views have no rows. It also
- * stands in for the room access of the authorization service, which grants no memberships.
+ * stands in for the room access of the authorization service, from the `RoomAccess` fixture.
  */
 class CouchdbStub : AutoCloseable {
   private val objectMapper = MigrationFixtures.objectMapper
@@ -91,7 +91,7 @@ class CouchdbStub : AutoCloseable {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
     val params = parameters(exchange.requestURI.rawQuery)
     return when {
-      path.startsWith("/roomaccess/") -> listOf<Any>()
+      path.startsWith("/roomaccess/by-room/") -> roomAccess(path.substringAfterLast("/"))
       path == ANSWER_QUERIES -> mapOf("results" to answerQueries(exchange))
       path == "/_all_docs" -> mapOf("rows" to allDocs(exchange))
       path.endsWith("/_view/by_id") -> mapOf("rows" to byId(path.split("/")[2], params))
@@ -104,6 +104,12 @@ class CouchdbStub : AutoCloseable {
     val limit = params["limit"]?.toInt() ?: Int.MAX_VALUE
     return docs(design).filter { (it["_id"] as String) >= startKey }.take(limit).map(::row)
   }
+
+  private fun roomAccess(roomId: String): List<Map<String, Any?>> =
+      MigrationFixtures.jsonOrNull("RoomAccess")
+          ?.let { objectMapper.readValue<List<Map<String, Any?>>>(it) }
+          .orEmpty()
+          .filter { it["roomId"] == roomId }
 
   private fun answerQueries(exchange: HttpExchange): List<Map<String, Any?>> =
       objectMapper

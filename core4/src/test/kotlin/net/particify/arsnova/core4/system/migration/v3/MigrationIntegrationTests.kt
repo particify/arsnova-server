@@ -8,6 +8,7 @@ import java.util.UUID
 import javax.sql.DataSource
 import kotlin.random.Random
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import org.springframework.amqp.rabbit.core.RabbitTemplate
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistrar
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 
@@ -85,6 +87,9 @@ abstract class MigrationIntegrationTests {
   @Autowired lateinit var transactionManager: PlatformTransactionManager
   @Autowired lateinit var couchdbMigrator: CouchdbMigrator
   @Autowired lateinit var tombstoneUsers: TombstoneUsers
+
+  /** Updating a migrated room sends an event to RabbitMQ directly, bypassing externalization. */
+  @MockitoBean lateinit var rabbitTemplate: RabbitTemplate
 
   protected val jdbcClient: JdbcClient by lazy { JdbcClient.create(dataSource) }
 
