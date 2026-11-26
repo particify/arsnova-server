@@ -610,6 +610,11 @@ so a second run cannot half-overwrite an installation which is already in use.
 A step which fails therefore leaves nothing behind,
 and a rerun skips the steps which succeeded and starts the failed one over.
 
+A step also fails on a version 3 document it cannot process, and the log names that document.
+To skip such documents instead, set `persistence.v3-migration.skip-invalid-documents` to `true`;
+link:../development/v3-migration.adoc#_invalid_documents[the migration documentation]
+describes what that leaves out.
+
 Not every content of a question series or template has a place in v4.
 Contents of the grid format, scales with an option count other than four or five and flashcards
 with a blank back are skipped, and a content's subject is dropped.

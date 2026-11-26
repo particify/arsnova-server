@@ -95,6 +95,7 @@ class TemplateMigrator(
     val contents = couchdbMigrator.fetchByIds<ContentV3>(template.templateIds)
     val attributions = templateAttributions(contents)
     contents.forEach { addContent(questionnaire, it, auditMetadata, context, attributions) }
+    if (published) tombstoneUsers.createMissing(mapOf(creatorId to createdAt))
     entityManager.persist(questionnaire)
     // The template's foreign key to its questionnaire is no JPA association, so Hibernate does not
     // order the inserts by it.
@@ -179,8 +180,8 @@ class TemplateMigrator(
           auditMetadata = auditMetadata.copy())
 
   /**
-   * A template which is [published] keeps a creator which no longer exists as a tombstone user.
-   * Nobody can reach an unpublished one, so it is skipped.
+   * A template which is [published] keeps a creator which no longer exists, as a tombstone user
+   * created once its contents are mapped. Nobody can reach an unpublished one, so it is skipped.
    */
   private fun resolveCreator(template: ContentGroupTemplateV3, published: Boolean): UUID? {
     val creatorId = UuidHelper.stringToUuid(template.creatorId)
@@ -188,10 +189,6 @@ class TemplateMigrator(
     if (creatorId == null || !published && !userService.existsById(creatorId)) {
       logger.warn("Template {} skipped: creator {} not found.", template.id, template.creatorId)
       return null
-    }
-    if (published) {
-      tombstoneUsers.createMissing(
-          mapOf(creatorId to (template.creationTimestamp ?: Instant.now())))
     }
     return creatorId
   }

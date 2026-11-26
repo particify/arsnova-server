@@ -18,23 +18,32 @@ private const val ANSWER_QUERIES = "/_design/Answer/_view/by_contentid_creatorid
 
 /**
  * Answers the CouchDB requests of the migration from [MigrationFixtures]: the `by_id` views, the
- * `queries` endpoint of the answer view and `_all_docs` by keys. Other views have no rows.
+ * `queries` endpoint of the answer view and `_all_docs` by keys. Other views have no rows. It also
+ * stands in for the room access of the authorization service, which grants no memberships.
  */
 class CouchdbStub : AutoCloseable {
   private val objectMapper = MigrationFixtures.objectMapper
   private val docsByDesign = mutableMapOf<String, List<Map<String, Any?>>>()
   private val failures = mutableSetOf<Pair<String, String>>()
+  private var emptyAllDocs = false
 
   private val server: HttpServer =
       HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
         createContext("/") { exchange ->
-          if (consumeFailure(exchange)) fail(exchange) else respond(exchange, body(exchange))
+          when {
+            consumeFailure(exchange) -> fail(exchange)
+            isEmpty(exchange) -> respondEmpty(exchange)
+            else -> respond(exchange, body(exchange))
+          }
         }
         start()
       }
 
   val url: String
     get() = "http://localhost:${server.address.port}/arsnova3"
+
+  val roomAccessUrl: String
+    get() = "http://localhost:${server.address.port}/roomaccess"
 
   override fun close() = server.stop(0)
 
@@ -57,6 +66,16 @@ class CouchdbStub : AutoCloseable {
     failures.add(design to startKey)
   }
 
+  /** Answers `_all_docs` successfully, but without a body, while [empty] is set. */
+  @Synchronized
+  fun emptyAllDocs(empty: Boolean) {
+    emptyAllDocs = empty
+  }
+
+  @Synchronized
+  private fun isEmpty(exchange: HttpExchange): Boolean =
+      emptyAllDocs && exchange.requestURI.path.removePrefix("/arsnova3") == "/_all_docs"
+
   @Synchronized
   private fun consumeFailure(exchange: HttpExchange): Boolean {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
@@ -68,10 +87,11 @@ class CouchdbStub : AutoCloseable {
     return failures.remove(path.split("/")[2] to startKey.orEmpty())
   }
 
-  private fun body(exchange: HttpExchange): Map<String, Any?> {
+  private fun body(exchange: HttpExchange): Any {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
     val params = parameters(exchange.requestURI.rawQuery)
     return when {
+      path.startsWith("/roomaccess/") -> listOf<Any>()
       path == ANSWER_QUERIES -> mapOf("results" to answerQueries(exchange))
       path == "/_all_docs" -> mapOf("rows" to allDocs(exchange))
       path.endsWith("/_view/by_id") -> mapOf("rows" to byId(path.split("/")[2], params))
@@ -167,7 +187,13 @@ class CouchdbStub : AutoCloseable {
     exchange.close()
   }
 
-  private fun respond(exchange: HttpExchange, body: Map<String, Any?>) {
+  private fun respondEmpty(exchange: HttpExchange) {
+    exchange.responseHeaders.add("Content-Type", "application/json")
+    exchange.sendResponseHeaders(200, -1)
+    exchange.close()
+  }
+
+  private fun respond(exchange: HttpExchange, body: Any) {
     val bytes = objectMapper.writeValueAsBytes(body)
     exchange.responseHeaders.add("Content-Type", "application/json")
     exchange.sendResponseHeaders(200, bytes.size.toLong())

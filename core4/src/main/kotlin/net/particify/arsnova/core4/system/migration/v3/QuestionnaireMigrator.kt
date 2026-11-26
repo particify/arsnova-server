@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.client.RestClientException
 
 /**
  * A content listed by several groups becomes an independent copy in each of them, answers included.
@@ -77,10 +78,11 @@ class QuestionnaireMigrator(
     val context = GroupContext(group, room.auditMetadata.createdBy!!, mapper)
     val questionnaire = newQuestionnaire(id, room, context)
     val contents = migrateContents(questionnaire, context)
-    questionnaire.contents.addAll(contents.map { it.content })
-    entityManager.persist(questionnaire)
     val sources = findAnswersByContentIds(contents.map { it.source.id })
     val answers = contents.map { mapAnswers(it, sources.getValue(it.source.id), mapper) }
+    questionnaire.contents.addAll(contents.map { it.content })
+    // Before the tombstone insert, whose automatic flush would otherwise order it unpredictably.
+    entityManager.persist(questionnaire)
     tombstoneUsers.createMissing(firstAnswerAt(answers.flatten()))
     val liveContentId = liveContentId(group, contents)
     contents.zip(answers).forEach { (migrated, contentAnswers) ->
@@ -295,8 +297,8 @@ class QuestionnaireMigrator(
               .uri { it.path("/_design/Answer/_view/by_contentid_creatorid_round/queries").build() }
               .body(mapOf("queries" to pages.map { it.query() }))
               .retrieve()
-              .body(CouchdbQueriesResponse::class.java)!!
-              .results
+              .body(CouchdbQueriesResponse::class.java)
+              ?.results ?: throw RestClientException("Empty response to the answer queries")
       pages =
           pages.zip(results).mapNotNull { (page, result) ->
             val rows = result.rows

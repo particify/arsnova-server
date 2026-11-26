@@ -43,7 +43,14 @@ class CouchdbMigrator(
   private val documentMapper: JsonMapper = JacksonJsonHttpMessageConverter().mapper
 
   private var strippedDocuments = 0
+  private var skippedDocuments = 0
 
+  /**
+   * Migrates every document of [T] with [fn], which returns the entities to persist. With
+   * `skip-invalid-documents`, a document whose conversion or [fn] fails with an error of the
+   * application is skipped. For it to leave nothing behind, [fn] has to parse and map everything
+   * before it writes anything.
+   */
   final inline fun <reified T : Entity> migrate(noinline fn: (doc: T) -> Any?) =
       migrate(T::class.java, fn)
 
@@ -52,6 +59,7 @@ class CouchdbMigrator(
     var startKey: String? = "\"\""
     var count = 0
     strippedDocuments = 0
+    skippedDocuments = 0
     val migrationStart = Instant.now()
     entityManager.unwrap<Session>(Session::class.java).jdbcBatchSize = JDBC_BATCH_SIZE
     while (startKey != null) {
@@ -68,6 +76,9 @@ class CouchdbMigrator(
     if (strippedDocuments > 0) {
       logger.warn("NUL characters removed from {} {} documents.", strippedDocuments, design)
     }
+    if (skippedDocuments > 0) {
+      logger.warn("{} {} documents skipped.", skippedDocuments, design)
+    }
     logger.info(
         "Migration of {} {} documents completed in {} seconds.",
         count,
@@ -80,14 +91,38 @@ class CouchdbMigrator(
       chunk: List<CouchdbResponse.Row>,
       fn: (doc: T) -> Any?
   ) {
-    chunk.forEach {
-      logger.trace("Migrating {} {}...", type.simpleName, documentId(it.doc))
-      persist(fn(toDocument(it.doc, type)))
-    }
+    chunk.forEach { migrateDocument(type, it.doc, fn) }
     val flushStart = Instant.now()
-    entityManager.flush()
+    flush(type.simpleName, chunk)
     entityManager.clear()
     logger.debug("Flush took {} ms.", flushStart.until(Instant.now(), ChronoUnit.MILLIS))
+  }
+
+  @Suppress("TooGenericExceptionCaught")
+  private fun <T : Entity> migrateDocument(type: Class<T>, node: JsonNode, fn: (doc: T) -> Any?) {
+    val id = documentId(node)
+    logger.trace("Migrating {} {}...", type.simpleName, id)
+    try {
+      persist(fn(toDocument(node, type)))
+    } catch (e: RuntimeException) {
+      if (!properties.skipInvalidDocuments || !MigrationFailures.isSkippable(e)) {
+        logger.error("Migration of {} {} failed.", type.simpleName, id)
+        throw e
+      }
+      skippedDocuments++
+      logger.warn("{} {} skipped: {}", type.simpleName, id, e.message)
+    }
+  }
+
+  @Suppress("TooGenericExceptionCaught")
+  private fun flush(design: String, chunk: List<CouchdbResponse.Row>) {
+    try {
+      entityManager.flush()
+    } catch (e: RuntimeException) {
+      logger.error(
+          "Migration of the {} documents {} failed.", design, chunk.map { documentId(it.doc) })
+      throw e
+    }
   }
 
   private fun persist(entityOrEntities: Any?) {
@@ -104,13 +139,15 @@ class CouchdbMigrator(
 
   fun <T : Entity> fetchByIds(ids: Collection<String>, type: Class<T>): List<T> {
     if (ids.isEmpty()) return listOf()
-    return couchdbClient
-        .post()
-        .uri { it.path("/_all_docs").queryParam("include_docs", true).build() }
-        .body(mapOf("keys" to ids))
-        .retrieve()
-        .body(CouchdbDocsResponse::class.java)!!
-        .rows
+    val response =
+        couchdbClient
+            .post()
+            .uri { it.path("/_all_docs").queryParam("include_docs", true).build() }
+            .body(mapOf("keys" to ids))
+            .retrieve()
+            .body(CouchdbDocsResponse::class.java)
+            ?: throw RestClientException("Empty response to _all_docs")
+    return response.rows
         // A deleted document has a row whose document is null.
         .mapNotNull { row -> row.doc?.takeIf { it.isObject } }
         .map { toDocument(it, type) }
@@ -154,7 +191,8 @@ class CouchdbMigrator(
                     .build()
               }
               .retrieve()
-              .body(CouchdbResponse::class.java)!!
+              .body(CouchdbResponse::class.java)
+              ?: throw RestClientException("Empty response to the $design by_id view")
         } catch (e: RestClientException) {
           logger.error("Failed to load {} documents (startkey: {})", design, startKey)
           throw e

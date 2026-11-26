@@ -91,6 +91,7 @@ persistence:
         url: jdbc:postgresql://postgresql-comments:5432/arsnovacomment
         username: arsnovacomment
         password: arsnovacomment
+    skip-invalid-documents: false
 
 tasks:
   time-zone: UTC

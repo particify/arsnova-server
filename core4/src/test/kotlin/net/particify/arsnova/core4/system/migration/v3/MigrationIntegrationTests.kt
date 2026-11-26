@@ -54,6 +54,7 @@ class CouchdbStubConfiguration {
   @Bean
   fun couchdbStubProperties(couchdbStub: CouchdbStub) = DynamicPropertyRegistrar {
     it.add("persistence.v3-migration.couchdb.url") { couchdbStub.url }
+    it.add("persistence.v3-migration.room-access-url") { couchdbStub.roomAccessUrl }
   }
 
   @Bean
