@@ -57,8 +57,9 @@ class QuestionnaireMigrator(
       return
     }
     val mapper = QuestionnaireFormatMapper()
+    val writtenContentIds = mutableSetOf<UUID>()
     couchdbMigrator.migrate<ContentGroupV3> {
-      migrateGroup(it, mapper)
+      migrateGroup(it, mapper, writtenContentIds)
       entityManager.flush()
       // Later flushes would otherwise dirty-check every earlier series of the page again.
       entityManager.clear()
@@ -67,7 +68,11 @@ class QuestionnaireMigrator(
     mapper.logDroppedTextSummary()
   }
 
-  private fun migrateGroup(group: ContentGroupV3, mapper: QuestionnaireFormatMapper) {
+  private fun migrateGroup(
+      group: ContentGroupV3,
+      mapper: QuestionnaireFormatMapper,
+      writtenContentIds: MutableSet<UUID>
+  ) {
     val id = UuidHelper.stringToUuid(group.id)!!
     val room =
         UuidHelper.stringToUuid(group.roomId)?.let { entityManager.find(Room::class.java, it) }
@@ -75,7 +80,7 @@ class QuestionnaireMigrator(
       logger.warn("Series {} skipped: room {} not found.", group.id, group.roomId)
       return
     }
-    val context = GroupContext(group, room.auditMetadata.createdBy!!, mapper)
+    val context = GroupContext(group, room.auditMetadata.createdBy!!, mapper, writtenContentIds)
     val questionnaire = newQuestionnaire(id, room, context)
     val contents = migrateContents(questionnaire, context)
     val sources = findAnswersByContentIds(contents.map { it.source.id })
@@ -91,6 +96,7 @@ class QuestionnaireMigrator(
       if (live) questionnaire.activeRound = round
     }
     questionnaire.publishedUpToContent = publishedUpToContent(group, contents)
+    writtenContentIds += contents.map { it.content.id!! }
   }
 
   private fun newQuestionnaire(id: UUID, room: Room, context: GroupContext): Questionnaire {
@@ -139,7 +145,6 @@ class QuestionnaireMigrator(
       context: GroupContext
   ): List<MigratedContent> {
     val contentIds = context.group.contentIds.distinct()
-    val existingIds = findExistingContentIds(contentIds.map { UuidHelper.stringToUuid(it)!! })
     val sources = couchdbMigrator.fetchByIds<ContentV3>(contentIds)
     (contentIds - sources.map { it.id }.toSet()).forEach {
       logger.warn("Content {} listed by series {} not found.", it, context.group.id)
@@ -147,7 +152,7 @@ class QuestionnaireMigrator(
     val attributions = templateAttributions(sources)
     return sources.mapNotNull { source ->
       context.mapper.mapContent(source)?.let {
-        val id = contentId(source.id, context.group.id, existingIds)
+        val id = contentId(source.id, context.group.id, context.writtenContentIds)
         val content = newContent(id, source, it, questionnaire, context)
         content.sourceTemplateId
             ?.let { templateId -> attributions[templateId] }
@@ -165,15 +170,6 @@ class QuestionnaireMigrator(
       couchdbMigrator
           .fetchByIds<ContentGroupTemplateV3>(contents.mapNotNull { it.groupTemplateId }.distinct())
           .associate { UuidHelper.stringToUuid(it.id)!! to it.templateAttribution() }
-
-  private fun findExistingContentIds(ids: List<UUID>): Set<UUID> =
-      if (ids.isEmpty()) setOf()
-      else
-          entityManager
-              .createQuery("SELECT c.id FROM Content c WHERE c.id IN :ids", UUID::class.java)
-              .setParameter("ids", ids)
-              .resultList
-              .toSet()
 
   private fun newContent(
       id: UUID,
@@ -323,10 +319,16 @@ class QuestionnaireMigrator(
             logger.debug("Answer {} has no creator.", answer.id)
           }
 
+  /**
+   * [writtenContentIds] holds the IDs of the contents this step has written, which are the only
+   * series contents in the table: the step runs only while there are no series, and template
+   * contents come from other documents, whose IDs never equal a content's.
+   */
   private data class GroupContext(
       val group: ContentGroupV3,
       val ownerId: UUID,
       val mapper: QuestionnaireFormatMapper,
+      val writtenContentIds: Set<UUID>,
   )
 
   private data class MigratedContent(
