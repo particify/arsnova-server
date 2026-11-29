@@ -119,6 +119,12 @@ How the Compose setup implements link:security.adoc[]:
    and over `/run`, `/tmp` and `/var/tmp` in every service,
    where Podman would otherwise mount executable ones into a read-only container.
 ** `pids_limit`.
+** A seccomp profile, `provided/seccomp.json`, for the gateway and the services behind it.
+   `generate-seccomp-profile` derives it from Docker's default profile and gives the reason for
+   each restriction.
+   Docker Compose passes the profile's content to the engine,
+   which Podman's Docker-compatible API accepts only from 6.2.0 on,
+   so `update-config` refuses older versions of Podman.
 * The images run as an unprivileged user, so `update-config` warns about anything in the
   configuration directories which is not readable for others.
 * APISIX generates its `nginx.conf` at every start into `conf/`, which also holds files of its image.

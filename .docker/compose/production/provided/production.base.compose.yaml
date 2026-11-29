@@ -8,6 +8,9 @@
 # limit counts threads as well and leaves room for the thread pools which grow with the number of
 # processors.
 #
+# The gateway and the services behind it also run with a seccomp profile, which narrows Docker's
+# default to the address families and system calls they use.
+#
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway
 # and core4 are on uplink, the one network with a route out.
@@ -23,6 +26,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:noexec
@@ -36,6 +40,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:noexec
@@ -50,6 +55,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:noexec
@@ -70,6 +76,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:noexec

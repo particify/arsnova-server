@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Generates production/provided/seccomp.json from Docker's default seccomp profile.
+
+The services the gateway or the internet reaches run with this profile. It keeps Docker's
+default and narrows what is left of the kernel's attack surface to what those services use;
+the commit introducing it records how that was verified. Run again after changing
+MOBY_PROFILES_REF or the restrictions below, and commit the result.
+"""
+import json
+import pathlib
+import urllib.request
+
+MOBY_PROFILES_REF = "9ee3204f0d0cfa19ca2c6a7b0fcf5a2b353954ae"
+SOURCE = f"https://raw.githubusercontent.com/moby/profiles/{MOBY_PROFILES_REF}/seccomp/default.json"
+TARGET = pathlib.Path(__file__).resolve().parent / "production" / "provided" / "seccomp.json"
+
+# Unused by the services, and useful to an attacker: running a binary from memory past the noexec
+# file systems, manipulating other processes of the container, and old interfaces which kernel
+# exploits rely on (SysV message queues as heap spray, LDT and personality changes).
+REMOVED = [
+    "execveat",
+    "memfd_create",
+    "memfd_secret",
+    "modify_ldt",
+    "msgctl",
+    "msgget",
+    "msgrcv",
+    "msgsnd",
+    "personality",
+    "process_vm_readv",
+    "process_vm_writev",
+    "ptrace",
+]
+
+AF_UNIX, AF_INET, AF_INET6, AF_NETLINK = 1, 2, 10, 16
+SOCK_STREAM, SOCK_DGRAM = 1, 2
+IPPROTO_TCP, IPPROTO_UDP, NETLINK_ROUTE = 6, 17, 0
+# The type argument carries SOCK_NONBLOCK and SOCK_CLOEXEC besides the type itself.
+SOCK_TYPE_MASK = 0xF
+ENOSYS = 38
+
+
+def equals(index, value):
+    return {"index": index, "value": value, "op": "SCMP_CMP_EQ"}
+
+
+def allow(name, args, comment):
+    return {"names": [name], "action": "SCMP_ACT_ALLOW", "args": args, "comment": comment}
+
+
+# Docker allows nearly every address family and any protocol within them, SCTP included, whose
+# module the kernel loads on demand.
+def socket_rules():
+    rules = [
+        allow("socket", [equals(0, AF_UNIX)], "Unix sockets of any type"),
+        allow(
+            "socket",
+            [equals(0, AF_NETLINK), equals(2, NETLINK_ROUTE)],
+            "Route netlink only, which glibc uses to look up the addresses of the interfaces",
+        ),
+    ]
+    for family in (AF_INET, AF_INET6):
+        for sock_type, protocols in ((SOCK_STREAM, (0, IPPROTO_TCP)), (SOCK_DGRAM, (0, IPPROTO_UDP))):
+            for protocol in protocols:
+                sock_type_arg = {
+                    "index": 1,
+                    "value": SOCK_TYPE_MASK,
+                    "valueTwo": sock_type,
+                    "op": "SCMP_CMP_MASKED_EQ",
+                }
+                rules.append(
+                    allow(
+                        "socket",
+                        [equals(0, family), sock_type_arg, equals(2, protocol)],
+                        "TCP and UDP only: SOCK_SEQPACKET with protocol 0 is SCTP, for one",
+                    )
+                )
+    rules.append(allow("socketpair", [equals(0, AF_UNIX)], "Unix socket pairs only"))
+    return rules
+
+
+def generate(profile):
+    # Unlisted system calls fail as unimplemented, so that a runtime which tries a newer one falls
+    # back to its older equivalent rather than failing.
+    profile["defaultErrnoRet"] = ENOSYS
+    # Only the native architecture: the 32-bit system calls of x86 include socketcall, whose
+    # arguments a filter cannot inspect, so they would bypass the socket rules.
+    for arch in profile["archMap"]:
+        arch["subArchitectures"] = None
+    syscalls = []
+    for rule in profile["syscalls"]:
+        if rule["names"] in (["socket"], ["socketpair"]):
+            if not any("socket" in r["names"] for r in syscalls):
+                syscalls += socket_rules()
+            continue
+        if "socket" in rule["names"] or "socketpair" in rule["names"]:
+            raise SystemExit(f"Unexpected socket rule upstream: {rule}")
+        if rule["action"] == "SCMP_ACT_ALLOW" and not (rule.get("includes") or {}).get("caps"):
+            rule["names"] = [name for name in rule["names"] if name not in REMOVED]
+            if not rule["names"]:
+                continue
+        syscalls.append(rule)
+    profile["syscalls"] = syscalls
+    return profile
+
+
+with urllib.request.urlopen(SOURCE) as response:
+    upstream = json.load(response)
+TARGET.write_text(json.dumps(generate(upstream), indent="\t") + "\n")
+print(f"Wrote {TARGET}")

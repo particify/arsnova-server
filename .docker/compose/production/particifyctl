@@ -39,6 +39,9 @@ APISIX_ROUTES_TEMPLATE="`dirname $0`/$PROVIDED_DIR/apisix-routes.yaml"
 APISIX_CONFIG_TEMPLATE="`dirname $0`/$PROVIDED_DIR/apisix-config.yaml"
 CORE_CONFIG_DIR=${CORE_CONFIG_DIR:-./core-config}
 CORE4_CONFIG_DIR=${CORE4_CONFIG_DIR:-./core4-config}
+# Names the seccomp profile in the Compose files, which Docker Compose does not resolve the way it
+# resolves bind sources.
+export DEPLOYMENT_ROOT=$(cd "$(dirname "$0")" && pwd -P)
 
 ENV_FILES=""
 COMPOSE_FILE_ARGS=""
@@ -122,6 +125,21 @@ seed_core4_postgresql_password() {
     echo "WARNING: core4's database uses the password every installation used to share."
     echo "         Only core4 reaches it, but so does anything you publish its port to or attach"
     echo "         to its network. Run \"$0 rotate-credentials\" to replace the password."
+  fi
+}
+
+# Docker Compose passes the seccomp profile's content to the engine, as the Docker API expects,
+# which Podman's Docker-compatible API accepts only from 6.2.0 on: before, it reads the content as a
+# path, and every container with the profile fails to be created.
+check_seccomp_support() {
+  if ! docker version 2>&1 | grep -q 'Podman Engine'; then
+    return 0
+  fi
+  local version=`docker version --format '{{.Server.Version}}' 2>/dev/null`
+  if [ "`printf '%s\n' 6.2.0 "$version" | sort -V | head -n 1`" != 6.2.0 ]; then
+    echo "ERROR: Podman $version cannot apply the seccomp profile through Docker Compose." >&2
+    echo "       Upgrade Podman to 6.2.0 or later." >&2
+    return 1
   fi
 }
 
@@ -213,6 +231,7 @@ case $COMMAND in
     if [ ! -f apisix.yaml ] || [ ! -f apisix-config.yaml ]; then
       $0 update-gateway
     fi
+    check_seccomp_support || exit 1
     echo "# GENERATED - DO NOT EDIT - RUN $0 $1 TO UPDATE" > .compose.yaml
     chmod 600 .compose.yaml
     docker compose --project-directory . \

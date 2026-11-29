@@ -22,6 +22,7 @@ services:
     restart: $RESTART_MODE
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:mode=1777,noexec

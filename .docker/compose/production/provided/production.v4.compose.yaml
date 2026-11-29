@@ -22,6 +22,7 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
     tmpfs:
       - /run:noexec
       - /tmp:noexec
