@@ -1,6 +1,6 @@
 services:
   couchdb:
-    image: couchdb:3.5@sha256:907eab5b7e55ab7cfd241d39b90b2a335ea40bef82acee5a37388c08bf201dda
+    image: couchdb:3.5@sha256:0ba6b4b8dd823232185fa2c7de04634b925be62f97c9b7cbece7dd9119470e17
     restart: $RESTART_MODE
     # The entrypoint chowns everything under /opt/couchdb it does not already own, which fails on a
     # read-only configuration mount -- silently, because chown -f suppresses the message but not the
