@@ -38,6 +38,7 @@ private const val ALLOWED_DOMAIN = "example.org"
 private const val OTHER_DOMAIN = "example.com"
 private const val PASSWORD = "not-a-real-password"
 private const val INVITATION_TEMPLATE = "admin-invitation-verification"
+private const val ROOM_INVITATION_TEMPLATE = "invitation-verification"
 
 class RecordingMailService : MailService {
   val recipients = mutableListOf<String>()
@@ -153,14 +154,30 @@ class LocalAccountsDisabledTests : LocalAccountEnforcementTestSupport() {
     assertThrows<AccessDeniedException> { changePassword() }
   }
 
+  /** An account created while local accounts are disabled could never log in. */
   @Test
-  fun shouldStillAllowAdministrativeAccountCreation() {
-    Assertions.assertNotNull(inviteUser(administrator))
+  fun shouldRefuseAdministrativeAccountCreation() {
+    assertRefusedWithoutMail { inviteUser(administrator) }
+  }
+
+  /** The invitation is the path `grantRoomRoleByInvitation` takes for an unknown address. */
+  @Test
+  fun shouldRefuseRoomInvitationByAdministrator() {
+    assertRefusedWithoutMail {
+      localUserService.inviteUser(
+          administrator, address(ALLOWED_DOMAIN), ROOM_INVITATION_TEMPLATE, mapOf(), Locale.ENGLISH)
+    }
   }
 
   @Test
   fun shouldStillAllowAdministrativeVerification() {
     Assertions.assertNotNull(verifyUser().username)
+  }
+
+  private fun assertRefusedWithoutMail(action: () -> Unit) {
+    val sentBefore = mailService.recipients.size
+    assertThrows<AccessDeniedException> { action() }
+    Assertions.assertEquals(sentBefore, mailService.recipients.size)
   }
 
   private fun login(providerId: String?, username: String, password: String): ResultActions {

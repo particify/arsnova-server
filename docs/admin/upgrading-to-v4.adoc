@@ -246,7 +246,8 @@ v3 removed the authentication provider, so a "disabled" installation refused log
 accepted registrations and mailed verification codes; the accounts were simply unusable afterwards.
 v4 refuses the login, the registration, the password reset and the mail address change alike, and
 drops the local provider from the configuration the web client reads.
-Administrators keep creating and verifying accounts either way.
+Administrators keep verifying accounts either way, but create them only while local accounts are
+enabled.
 
 `security.local-account.self-registration-enabled` is new and has no v3 counterpart.
 It leaves existing accounts working and only stops new ones from being created by whoever wants

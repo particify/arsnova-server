@@ -118,6 +118,7 @@ class LocalUserServiceImpl(
   ): User {
     mailAddressValidation.validate(mailAddress)
     checkAccountCreationAllowed(inviter)
+    checkLocalAccountsEnabled()
     checkInvitedMailAddressAllowed(inviter, mailAddress)
     val invitee = userService.createAccount()
     initiateVerification(invitee)

@@ -223,7 +223,8 @@ Ignored while local accounts are disabled.
 |`grantRoomRoleByInvitation` for an address with no account |refused |refused
 |`requestUserPasswordReset`, `resetUserPassword` |refused |unaffected
 |`updateUserMailAddress` |refused |unaffected
-|`adminCreateUser`, `adminVerifyUserById` |unaffected |unaffected
+|`adminCreateUser` |refused |unaffected
+|`adminVerifyUserById` |unaffected |unaffected
 |===
 
 Three of those paths carry a second check which neither column covers: `claimUnverifiedUser`,
@@ -232,11 +233,13 @@ domains below once a request gets past the settings above.
 A verification already in flight is unaffected by either setting, since completing one finishes an
 account rather than creating it.
 
-Administrative actions are never gated, so an administrator creates and verifies accounts whatever
-the settings say.
+Self-registration never gates administrative actions, so an administrator creates accounts while
+it is off.
 That is decided from the account acting rather than from the mutation called, which is why the
 invitation is refused for a room owner and allowed for an administrator although both reach the
 same service method.
+Disabled local accounts refuse the creation to everyone, administrators included, since such an
+account could never log in; verifying an account stays open to administrators either way.
 
 A refusal is a domain exception rather than a denied `@PreAuthorize`, because the client cannot
 explain the opaque `FORBIDDEN` that GraphQL turns an authorization denial into.
@@ -251,8 +254,8 @@ address hides the actual mistake.
 Changing one's own address is checked against the list as well, since a restriction one can leave
 right after registering is no restriction.
 So is an invitation, which would otherwise let a room's owner create the account the restriction
-denies its holder -- unless an administrator sends it, administrative account creation being
-ungated here as everywhere else.
+denies its holder -- unless an administrator sends it, whose account creation the domains do not
+restrict.
 
 [[password-strength]]
 === Password strength
