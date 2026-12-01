@@ -27,8 +27,9 @@ class QuestionnaireMigratorRollbackTests : MigrationIntegrationTests() {
 
   private val roomId = uuid('a', 3)
 
+  /** The answers are fetched ahead of the series being migrated, on other threads. */
   @Test
-  fun shouldRollBackAFailedRunCompletelyAndMigrateEverythingOnTheNextRun() {
+  fun shouldRollBackFailedRunsCompletelyAndMigrateEverythingOnTheNextRun() {
     listOf(1, 2, 3).forEach { createUser(uuid('b', it)) }
     createRoom(uuid('a', 1), uuid('b', 1))
     createRoom(roomId, uuid('b', 1))
@@ -39,12 +40,19 @@ class QuestionnaireMigratorRollbackTests : MigrationIntegrationTests() {
     couchdbStub.addDocuments("Answer", numbers.map { generatedAnswer(it) })
     couchdbStub.addDocuments("ContentGroup", numbers.map { generatedSeries(it) })
     try {
-      couchdbStub.failOnce(
-          "ContentGroup", couchdbStub.ids("ContentGroup")[DOCUMENTS_BEFORE_FAILURE])
-      Assertions.assertThrows(RestClientException::class.java) {
-        createBean<QuestionnaireMigrator>().migrate()
-      }
-      assertNothingMigrated(numbers)
+      listOf<() -> Unit>(
+              {
+                couchdbStub.failOnce(
+                    "ContentGroup", couchdbStub.ids("ContentGroup")[DOCUMENTS_BEFORE_FAILURE])
+              },
+              { couchdbStub.failAnswersOnce(id('d', numbers[DOCUMENTS_BEFORE_FAILURE - 1])) })
+          .forEach { injectFailure ->
+            injectFailure()
+            Assertions.assertThrows(RestClientException::class.java) {
+              createBean<QuestionnaireMigrator>().migrate()
+            }
+            assertNothingMigrated(numbers)
+          }
 
       createBean<QuestionnaireMigrator>().migrate()
       assertEverythingMigrated(numbers)

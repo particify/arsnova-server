@@ -26,6 +26,7 @@ class CouchdbStub : AutoCloseable {
   private val docsByDesign = mutableMapOf<String, List<Map<String, Any?>>>()
   private val failures = mutableSetOf<Pair<String, String>>()
   private var emptyAllDocs = false
+  private val answerFailures = mutableSetOf<String>()
 
   private val server: HttpServer =
       HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
@@ -33,7 +34,7 @@ class CouchdbStub : AutoCloseable {
           when {
             consumeFailure(exchange) -> fail(exchange)
             isEmpty(exchange) -> respondEmpty(exchange)
-            else -> respond(exchange, body(exchange))
+            else -> body(exchange)?.let { respond(exchange, it) } ?: fail(exchange)
           }
         }
         start()
@@ -76,6 +77,16 @@ class CouchdbStub : AutoCloseable {
   private fun isEmpty(exchange: HttpExchange): Boolean =
       emptyAllDocs && exchange.requestURI.path.removePrefix("/arsnova3") == "/_all_docs"
 
+  /** Fails the next answer query request which asks for the answers to [contentId]. */
+  @Synchronized
+  fun failAnswersOnce(contentId: String) {
+    answerFailures.add(contentId)
+  }
+
+  @Synchronized
+  private fun consumeAnswerFailure(queries: List<Map<String, Any?>>): Boolean =
+      queries.any { answerFailures.remove((it.getValue("startkey") as List<*>).first()) }
+
   @Synchronized
   private fun consumeFailure(exchange: HttpExchange): Boolean {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
@@ -87,12 +98,13 @@ class CouchdbStub : AutoCloseable {
     return failures.remove(path.split("/")[2] to startKey.orEmpty())
   }
 
-  private fun body(exchange: HttpExchange): Any {
+  /** Null for a request which is to fail. */
+  private fun body(exchange: HttpExchange): Any? {
     val path = exchange.requestURI.path.removePrefix("/arsnova3")
     val params = parameters(exchange.requestURI.rawQuery)
     return when {
       path.startsWith("/roomaccess/by-room/") -> roomAccess(path.substringAfterLast("/"))
-      path == ANSWER_QUERIES -> mapOf("results" to answerQueries(exchange))
+      path == ANSWER_QUERIES -> answerQueries(exchange)?.let { mapOf("results" to it) }
       path == "/_all_docs" -> mapOf("rows" to allDocs(exchange))
       path.endsWith("/_view/by_id") -> mapOf("rows" to byId(path.split("/")[2], params))
       else -> mapOf("rows" to listOf<Any>())
@@ -111,11 +123,14 @@ class CouchdbStub : AutoCloseable {
           .orEmpty()
           .filter { it["roomId"] == roomId }
 
-  private fun answerQueries(exchange: HttpExchange): List<Map<String, Any?>> =
-      objectMapper
-          .readValue<Map<String, List<Map<String, Any?>>>>(exchange.requestBody)
-          .getValue("queries")
-          .map { mapOf("rows" to answers(it)) }
+  private fun answerQueries(exchange: HttpExchange): List<Map<String, Any?>>? {
+    val queries =
+        objectMapper
+            .readValue<Map<String, List<Map<String, Any?>>>>(exchange.requestBody)
+            .getValue("queries")
+    if (consumeAnswerFailure(queries)) return null
+    return queries.map { mapOf("rows" to answers(it)) }
+  }
 
   /**
    * The rows of the answers to the content the `startkey` starts with, from the `startkey` and
