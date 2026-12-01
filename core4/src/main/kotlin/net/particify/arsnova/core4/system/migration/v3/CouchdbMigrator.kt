@@ -75,6 +75,19 @@ class CouchdbMigrator(
         migrationStart.until(Instant.now(), ChronoUnit.SECONDS))
   }
 
+  /** The documents with the [ids], in that order. IDs without a document are left out. */
+  final inline fun <reified T : Entity> fetchByIds(ids: Collection<String>): List<T> {
+    if (ids.isEmpty()) return listOf()
+    return couchdbClient
+        .post()
+        .uri { it.path("/_all_docs").queryParam("include_docs", true).build() }
+        .body(mapOf("keys" to ids))
+        .retrieve()
+        .body(typeReference<CouchdbDocsResponse<T>>())!!
+        .rows
+        .mapNotNull { it.doc }
+  }
+
   @PublishedApi
   internal final inline fun <reified T : Entity> queryData(startKey: String): CouchdbResponse<T> {
     val design = T::class.simpleName

@@ -18,6 +18,8 @@ class MigrationExecutor(
     private val migrator: Migrator,
     private val violationReportMigrator: ViolationReportMigrator,
     private val qnaMigrator: QnaMigrator,
+    private val templateMigrator: TemplateMigrator,
+    private val questionnaireMigrator: QuestionnaireMigrator,
     private val applicationContext: ApplicationContext,
     private val applicationEventPublisher: ApplicationEventPublisher,
 ) {
@@ -41,6 +43,9 @@ class MigrationExecutor(
     qnaMigrator.migrateSettings()
     qnaMigrator.migratePostsAndRelatedData()
     violationReportMigrator.migrateViolationReports()
+    templateMigrator.migrate()
+    questionnaireMigrator.migrate()
+    migrator.migrateRoomUserAliases()
     applicationEventPublisher.publishEvent(MigrationCompletedEvent())
     logger.info("Migration completed.")
     SpringApplication.exit(applicationContext)

@@ -1,0 +1,29 @@
+[
+  {
+    "_id": "80000000000000000000000000000001",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Math",
+    "language": "de",
+    "verified": true,
+    "type": "TemplateTag"
+  },
+  {
+    "_id": "80000000000000000000000000000002",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": " math ",
+    "language": "de",
+    "verified": false,
+    "type": "TemplateTag"
+  },
+  {
+    "_id": "80000000000000000000000000000003",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Science",
+    "language": "en",
+    "verified": false,
+    "type": "TemplateTag"
+  }
+]

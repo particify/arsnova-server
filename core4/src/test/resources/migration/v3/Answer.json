@@ -1,0 +1,338 @@
+[
+  {
+    "_id": "90000000000000000000000000000001",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:05:00.000+00:00",
+    "contentId": "d0000000000000000000000000000001",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "CHOICE",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      1
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000002",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:01:00.000+00:00",
+    "contentId": "d0000000000000000000000000000001",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "CHOICE",
+    "round": 1,
+    "result": "WRONG",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000003",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T11:00:00.000+00:00",
+    "contentId": "d0000000000000000000000000000001",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "CHOICE",
+    "round": 2,
+    "result": "CORRECT",
+    "points": 400,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      1
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000004",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:02:00.000+00:00",
+    "contentId": "d0000000000000000000000000000001",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "CHOICE",
+    "round": 1,
+    "result": "ABSTAINED",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [],
+    "creatorId": "b0000000000000000000000000000009",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000005",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:03:00.000+00:00",
+    "contentId": "d0000000000000000000000000000002",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "BINARY",
+    "round": 1,
+    "result": null,
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000006",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:04:00.000+00:00",
+    "contentId": "d0000000000000000000000000000003",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "SCALE",
+    "round": 1,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      4
+    ],
+    "creatorId": "b0000000000000000000000000000003",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000007",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:04:00.000+00:00",
+    "contentId": "d0000000000000000000000000000004",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "SCALE",
+    "round": 1,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      6
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000008",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:06:00.000+00:00",
+    "contentId": "d0000000000000000000000000000005",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "NUMERIC",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 1200,
+    "selectedNumber": 4.5,
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000009",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:07:00.000+00:00",
+    "contentId": "d0000000000000000000000000000006",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "TEXT",
+    "round": 0,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "body": "hello",
+    "hidden": true,
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000010",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:08:00.000+00:00",
+    "contentId": "d0000000000000000000000000000006",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "TEXT",
+    "round": 0,
+    "result": "ABSTAINED",
+    "points": 0,
+    "durationMs": 0,
+    "creatorId": "b0000000000000000000000000000003",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000011",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:09:00.000+00:00",
+    "contentId": "d0000000000000000000000000000007",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "SORT",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      2,
+      0,
+      1
+    ],
+    "creatorId": "b0000000000000000000000000000003",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000012",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:10:00.000+00:00",
+    "contentId": "d0000000000000000000000000000008",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "PRIORITIZATION",
+    "round": 1,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "assignedPoints": [
+      1,
+      1,
+      1
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000013",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:11:00.000+00:00",
+    "contentId": "d0000000000000000000000000000009",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "SHORT_ANSWER",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "text": "paris",
+    "creatorId": "b0000000000000000000000000000003",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000014",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:12:00.000+00:00",
+    "contentId": "d0000000000000000000000000000010",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "WORDCLOUD",
+    "round": 1,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "texts": [
+      "a",
+      "b"
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000015",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:13:00.000+00:00",
+    "contentId": "d0000000000000000000000000000014",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "GRID",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000016",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:14:00.000+00:00",
+    "contentId": "d0000000000000000000000000000001",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "CHOICE",
+    "round": 1,
+    "result": "WRONG",
+    "points": 0,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      2
+    ],
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000017",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:15:00.000+00:00",
+    "contentId": "d0000000000000000000000000000019",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "BINARY",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "00000000000000000000000000000000",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000018",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:16:00.000+00:00",
+    "contentId": "d0000000000000000000000000000019",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "BINARY",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000019",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:17:00.000+00:00",
+    "contentId": "d0000000000000000000000000000023",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "PRIORITIZATION",
+    "round": 1,
+    "result": "NEUTRAL",
+    "points": 0,
+    "durationMs": 0,
+    "assignedPoints": [
+      100,
+      60,
+      40
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  },
+  {
+    "_id": "90000000000000000000000000000020",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-02T09:30:00.000+00:00",
+    "contentId": "d0000000000000000000000000000025",
+    "roomId": "a0000000000000000000000000000001",
+    "format": "BINARY",
+    "round": 1,
+    "result": "CORRECT",
+    "points": 500,
+    "durationMs": 0,
+    "selectedChoiceIndexes": [
+      0
+    ],
+    "creatorId": "b0000000000000000000000000000002",
+    "type": "Answer"
+  }
+]

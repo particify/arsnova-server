@@ -1,0 +1,98 @@
+[
+  {
+    "_id": "f0000000000000000000000000000001",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Basics",
+    "groupType": "MIXED",
+    "description": "Template 1",
+    "language": "de",
+    "attribution": "Example",
+    "aiGenerated": false,
+    "published": true,
+    "creatorId": "b0000000000000000000000000000001",
+    "templateIds": [
+      "e0000000000000000000000000000001",
+      "e0000000000000000000000000000002"
+    ],
+    "tagIds": [
+      "80000000000000000000000000000001",
+      "80000000000000000000000000000002"
+    ],
+    "license": "CC-BY-4.0",
+    "type": "ContentGroupTemplate"
+  },
+  {
+    "_id": "f0000000000000000000000000000002",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Upstream",
+    "groupType": "MIXED",
+    "description": "Template 2",
+    "language": "de",
+    "attribution": "Example",
+    "aiGenerated": false,
+    "published": true,
+    "creatorId": "b0000000000000000000000000000008",
+    "templateIds": [
+      "e0000000000000000000000000000003"
+    ],
+    "tagIds": [
+      "80000000000000000000000000000003"
+    ],
+    "license": "Custom-1.0",
+    "type": "ContentGroupTemplate"
+  },
+  {
+    "_id": "f0000000000000000000000000000003",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Draft",
+    "groupType": "MIXED",
+    "description": "Template 3",
+    "language": "de",
+    "attribution": "Example",
+    "aiGenerated": false,
+    "published": false,
+    "creatorId": "b0000000000000000000000000000007",
+    "templateIds": [
+      "e0000000000000000000000000000004"
+    ],
+    "tagIds": [],
+    "type": "ContentGroupTemplate",
+    "license": "CC-BY-SA-4.0"
+  },
+  {
+    "_id": "f0000000000000000000000000000004",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Unlicensed quiz",
+    "groupType": "QUIZ",
+    "description": "Template 4",
+    "language": "de",
+    "aiGenerated": false,
+    "published": true,
+    "creatorId": "b0000000000000000000000000000001",
+    "templateIds": [
+      "e0000000000000000000000000000005"
+    ],
+    "tagIds": [],
+    "type": "ContentGroupTemplate"
+  },
+  {
+    "_id": "f0000000000000000000000000000005",
+    "_rev": "1-abc",
+    "creationTimestamp": "2026-01-01T10:00:00.000+00:00",
+    "name": "Draft of a deleted user",
+    "groupType": "MIXED",
+    "description": "Template 5",
+    "language": "de",
+    "attribution": "Example",
+    "aiGenerated": false,
+    "published": false,
+    "creatorId": "b0000000000000000000000000000008",
+    "templateIds": [],
+    "tagIds": [],
+    "type": "ContentGroupTemplate"
+  }
+]

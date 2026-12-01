@@ -17,4 +17,8 @@ class TemplateTag(
     var language: String? = null,
     var name: String? = null,
     var verified: Boolean = false,
-)
+) {
+  companion object {
+    const val MAX_NAME_LENGTH = 50
+  }
+}
