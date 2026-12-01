@@ -25,6 +25,10 @@ databaseChangeLog:
       labels: ddl,questionnaire
       context: default
       comment: Create database tables
+      modifySql:
+        replace:
+          replace: GENERATED_UUIDV7_TIMESTAMP
+          with: timestamp with time zone GENERATED ALWAYS AS (uuid_extract_timestamp(id))
       changes:
         - createTable:
             schemaName: questionnaire
@@ -321,10 +325,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp with time zone
-                  constraints:
-                    nullable: false
-                  defaultValueComputed: CURRENT_TIMESTAMP
+                  type: GENERATED_UUIDV7_TIMESTAMP
               - column:
                   name: updated_by
                   type: uuid
