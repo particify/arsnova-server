@@ -51,4 +51,13 @@ interface AnswerRepository : JpaRepository<Answer, UUID> {
   fun findContentIdsWithAnswers(contentIds: Collection<UUID>): Set<UUID>
 
   fun deleteByRoundId(roundId: UUID): Int
+
+  /** Pairs of format and count. Abstentions have no format data, so the content's is used. */
+  @Query(
+      value =
+          "SELECT c.format_data ->> 'format', COUNT(*) FROM questionnaire.answer a " +
+              "JOIN questionnaire.round r ON r.id = a.round_id " +
+              "JOIN questionnaire.content c ON c.id = r.content_id GROUP BY 1 ORDER BY 1",
+      nativeQuery = true)
+  fun countGroupedByContentFormat(): List<Array<Any>>
 }
