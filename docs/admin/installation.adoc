@@ -94,9 +94,14 @@ recover a UUID's hyphens or a camelCase key from a variable name.
 LDAP, OpenID Connect and SAML registrations and the `ui.*` settings are therefore configured in
 `core4-config/application.yaml`, which is mounted into the `core4` container.
 
-`core4` requires `mail.sender-address`, `mail.sender-name` and `service.root-url`, none of which
-have a default, so that file has to exist before the service will start.
+`core4` requires `service.root-url`, which has no default, so that file has to exist before the
+service will start.
 `particifyctl` warns when it is missing.
+
+Mail is sent once `mail.host` and `mail.sender-address` are both set.
+`core4` refuses to start with only one of the two, and without both while local accounts are
+enabled, as they are by default, since their verification and password reset rely on mail.
+`mail.sender-name` is optional; without it, mails carry the bare address as their sender.
 
 `security.jwt.secret` and `security.challenge.secret` are required as well but are not configured
 there.

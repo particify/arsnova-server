@@ -41,6 +41,7 @@ private const val INVITATION_TEMPLATE = "admin-invitation-verification"
 private const val ROOM_INVITATION_TEMPLATE = "invitation-verification"
 
 class RecordingMailService : MailService {
+  override val configured = true
   val recipients = mutableListOf<String>()
   val templates = mutableListOf<String>()
 

@@ -19,6 +19,7 @@ user:
 mail:
   sender-address: arsnova@localhost
   sender-name: arsnova
+  host: localhost
 
 service:
   root-url: http://localhost:4200

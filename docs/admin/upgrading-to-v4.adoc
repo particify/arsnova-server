@@ -107,17 +107,24 @@ LDAP, OpenID Connect and SAML registrations are keyed by UUID,
 and relaxed binding cannot recover the hyphens from a variable name,
 while `ui.*` keys are camelCase and lose their capitalisation the same way.
 
-Four properties are required and have no default, so `core4` will not start until the file supplies
-them:
+`service.root-url` is required and has no default, so `core4` will not start until the file
+supplies it.
+Mail is required as well while local accounts are enabled, as they are by default:
 
 [source,yaml]
 ----
 mail:
+  host: smtp.example.com
   sender-address: arsnova@example.com
   sender-name: arsnova
 service:
   root-url: https://app.example.com
 ----
+
+`mail.host` and `mail.sender-address` are only accepted together, and `mail.sender-name` is
+optional.
+An installation with local accounts enabled that relied on the implicit `localhost` mail host
+now has to set `mail.host` explicitly or it will not start.
 
 `core4` needs `security.challenge.secret` as well, and it is not set here: `update-config`
 generates `CHALLENGE_SECRET` into `local.env`, since nothing else reads it and nobody has to know

@@ -12,8 +12,8 @@ import org.springframework.validation.annotation.Validated
 @ConfigurationProperties(prefix = "mail")
 @Validated
 data class MailProperties(
-    val senderAddress: String,
-    val senderName: String,
+    val senderAddress: String? = null,
+    val senderName: String? = null,
     val host: String? = null,
     val port: Int = 0,
     val implicitTls: Boolean = false,
