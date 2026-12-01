@@ -15,6 +15,7 @@ import net.particify.arsnova.core4.questionnaire.answer.ShortAnswerAnswerFormatD
 import net.particify.arsnova.core4.questionnaire.answer.SortAnswerFormatData
 import net.particify.arsnova.core4.questionnaire.answer.TextAnswerFormatData
 import net.particify.arsnova.core4.questionnaire.answer.WordcloudAnswerFormatData
+import net.particify.arsnova.core4.questionnaire.content.Content
 import org.springframework.graphql.data.method.annotation.Argument
 import org.springframework.graphql.data.method.annotation.MutationMapping
 import org.springframework.graphql.data.method.annotation.SchemaMapping
@@ -119,7 +120,7 @@ class AnswerMutationController(private val answerService: AnswerServiceImpl) {
 
   @MutationMapping
   @PreAuthorize("hasPermission(#contentId, 'Content', 'write')")
-  fun deleteQuestionnaireAnswersByContentId(@Argument contentId: UUID): Boolean {
+  fun deleteQuestionnaireAnswersByContentId(@Argument contentId: UUID): Content {
     return answerService.deleteByContentId(contentId)
   }
 }

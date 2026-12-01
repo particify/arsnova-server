@@ -24,7 +24,7 @@ extend type Mutation {
   createQuestionnaireTextAnswer(input: CreateTextAnswerInput!): Answer
   createQuestionnaireWordcloudAnswer(input: CreateWordcloudAnswerInput!): Answer
   createQuestionnaireAbstention(roundId: UUID!): Answer
-  deleteQuestionnaireAnswersByContentId(contentId: UUID!): Boolean
+  deleteQuestionnaireAnswersByContentId(contentId: UUID!): Content!
   toggleQuestionnaireTextAnswerHidden(answerId: UUID!, hidden: Boolean!): Answer
 }
 

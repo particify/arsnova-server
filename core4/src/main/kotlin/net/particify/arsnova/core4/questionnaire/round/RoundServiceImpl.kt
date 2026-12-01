@@ -81,7 +81,8 @@ class RoundServiceImpl(
     val currentRound = content.activeRound
     currentRound?.let { stopAnswering(it) }
     // Only LIVE presents one content at a time; elsewhere other contents' rounds stay open.
-    if (live) questionnaire.activeRound?.let { stopAnswering(it) }
+    val presentedRound = if (live) questionnaire.activeRound else null
+    presentedRound?.let { stopAnswering(it) }
     val round = Round(content = content, roundNo = (currentRound?.roundNo ?: 0) + 1)
     // Formats which support rounds are all answerable, so a new live round always opens.
     if (live) round.startAnswering(content.duration) else round.openWithoutCountdown()
@@ -94,7 +95,23 @@ class RoundServiceImpl(
       questionnaireRepository.save(questionnaire)
     }
     questionnaireEventPublisher.publishQuestionnaireUpdated(questionnaire.id!!)
+    publishRoundChanged(persistedRound)
+    presentedRound?.takeIf { it.content?.id != contentId }?.let { publishRoundChanged(it) }
     return persistedRound
+  }
+
+  /**
+   * Signals [round] as changed, for a change of the round itself rather than of its answers, such
+   * as it being started or stopped.
+   */
+  private fun publishRoundChanged(round: Round) {
+    val content = round.content!!
+    roundStatsEventPublisher.publishAnswerChanged(
+        AnswerChangedEvent(
+            roundId = round.id!!,
+            contentId = content.id!!,
+            questionnaireId = content.questionnaire!!.id!!,
+        ))
   }
 
   /**

@@ -62,7 +62,7 @@ class RoundServiceNewRoundTest {
       Mockito.`when`(contentRepository.findById(content.id!!)).thenReturn(Optional.of(content))
     }
     Mockito.`when`(roundRepository.save(Mockito.any(Round::class.java))).thenAnswer {
-      it.arguments[0]
+      (it.arguments[0] as Round).apply { id = id ?: UUID.randomUUID() }
     }
     Mockito.`when`(contentRepository.save(Mockito.any(Content::class.java))).thenAnswer {
       it.arguments[0]

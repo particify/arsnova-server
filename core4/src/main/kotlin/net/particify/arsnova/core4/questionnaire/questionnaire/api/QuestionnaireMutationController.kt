@@ -4,6 +4,7 @@
 package net.particify.arsnova.core4.questionnaire.questionnaire.api
 
 import java.util.UUID
+import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.questionnaire.Questionnaire
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireServiceImpl
 import org.springframework.graphql.data.method.annotation.Argument
@@ -70,7 +71,7 @@ class QuestionnaireMutationController(
 
   @MutationMapping
   @PreAuthorize("hasPermission(#id, 'Questionnaire', 'write')")
-  fun resetQuestionnaireResults(@Argument id: UUID): Boolean {
+  fun resetQuestionnaireResults(@Argument id: UUID): List<Content> {
     return questionnaireServiceImpl.resetAnswerResultsByQuestionnaireId(id)
   }
 }
