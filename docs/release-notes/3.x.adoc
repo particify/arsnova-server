@@ -1,5 +1,7 @@
 = Release notes for 3.x
+ifndef::env-gitlab[:idprefix:]
 
+[#{idprefix}v3-14-20261123]
 == 3.14.20261123
 This release brings the server and webclient platforms up to date,
 including major updates of Spring Boot and Angular,
@@ -9,7 +11,7 @@ These third-party updates include fixes for *critical security vulnerabilities*.
 Some components in the previous release, such as Spring Boot 3.5 and PostgreSQL 13,
 no longer receive security updates at all.
 *Upgrade as soon as possible.*
-If you can't upgrade right away, see <<v3.14.20261123-temporary-measures>> below.
+If you can't upgrade right away, see <<Temporary measures for 3.13>> below.
 
 === Upgrade
 The upgrade includes a major PostgreSQL version change (13 → 17) for the auth and comment databases,
@@ -38,7 +40,6 @@ If a database upgrade fails, restore its backup before running the script again.
 If you override `spring.rabbitmq.listener.simple.retry.max-attempts` (authz or comments),
 rename it to `max-retries` and subtract one: `max-attempts=3` becomes `max-retries=2`.
 
-[#v3.14.20261123-temporary-measures]
 === Temporary measures for 3.13
 These measures only cover the most critical issues:
 https://nginx.org/en/security_advisories.html[vulnerabilities in nginx], which the proxy is based on,
@@ -97,3 +98,784 @@ The images now run on a Java 25 JRE.
 
 === Fixes
 * Malformed find requests are now rejected with 400 instead of failing with 500.
+
+[#{idprefix}v3-13-20260613]
+== 3.13.20260613
+This maintenance release updates dependencies and container images.
+It introduces no new features.
+
+=== Upgrade
+If you maintain your own Compose file instead of the shipped `docker-compose.yml`,
+add `SECURITY_JWT_SECRET: $JWT_SECRET` and `SECURITY_JWT_SERVER_ID: arsnova.backend.v3:$JWT_DOMAIN`
+to the environment of `arsnova-auth-service`.
+
+=== Updates
+* *Server:* Spring Boot 3.5.15, Spring Cloud 2025.0.3, Kotlin 2.2.21
+* *Webclient:* Angular 20.3 patch updates
+* *Images:* CouchDB 3.5, RabbitMQ 4.3, PostgreSQL 13.23
+* Further dependency updates throughout
+
+=== Fixes
+* The auth service now receives the JWT secret and server ID from the Compose configuration.
+
+[#{idprefix}v3-13-20251006]
+== 3.13.20251006
+This is a webclient-only release with fixes for focus mode and content editing.
+The server stays at 3.13.20250921.
+
+=== Fixes
+* Focus mode is initialized correctly and no longer replays outdated states.
+* Hotkeys for adding answer options work reliably,
+and pressing Backspace in an empty answer option deletes it.
+* Leaderboards only color the alias instead of the whole entry.
+
+[#{idprefix}v3-13-20250921]
+== 3.13.20250921
+This patch release contains fixes.
+
+=== Updates
+* Dependency updates throughout
+
+=== Fixes
+* *Server:* Duplicate aliases of a user in a room no longer break the leaderboard.
+* *Webclient:* The room description is no longer shown twice.
+* *Webclient:* The back side of flashcards can be toggled again in presentation mode.
+* *Webclient:* Fixed colors of card containers and of the "Live" label of contents.
+
+[#{idprefix}v3-13-20250828]
+== 3.13.20250828
+This patch release contains fixes.
+
+=== Fixes
+* *Server:* Participants no longer get an error when loading room settings.
+* *Webclient:* Fixed the live feedback state in the participants' room overview.
+* *Webclient:* Fixed colors in the dark theme.
+
+[#{idprefix}v3-13-20250826]
+== 3.13.20250826
+This release reworks question series management and the room overview,
+adds sharing and QR code features, weighted questions and a global read-only mode.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2025/august/[August Update 2025].
+
+=== Upgrade
+Room settings for Q&A, live feedback and focus mode are moved to a separate entity.
+The CouchDB data is migrated automatically on startup.
+
+=== Features
+* Question series are managed in a single view combining content creation, editing and results.
+* Q&A and live feedback can be started and stopped from the room overview.
+The Q&A can also be paused: existing posts stay visible, but no new ones can be created.
+* A share button in rooms copies the join link and shows a downloadable QR code.
+* The QR code can be shown permanently while presenting Q&A, question series and live feedback.
+* Questions can be weighted with a factor for quiz points.
+* A global read-only mode prevents creating and modifying data (deletion is still possible).
+Enable it with `arsnova.system.read-only` for the core backend
+and `system.read-only` for the comment service.
+The webclient shows a hint while the mode is active.
+
+=== Improvements
+* Content editing shows settings in a separate column on larger screens,
+and editing answer options has been simplified.
+* Word clouds can be switched to a tile view in presentation mode.
+* The page navigation path replaces the app's own back button.
+* A welcome page is shown to participants when focus mode is active or no interactions are possible.
+* The leaderboard can be scrolled in presentation mode.
+* Room descriptions are shown in the room overview.
+* The Q&A is disabled by default for new rooms.
+* Room duplication now includes the room settings.
+* French and Italian translations are enabled.
+
+=== Updates
+* *Server:* Spring Boot 3.5, Spring Cloud 2025.0, Kotlin 2.2, Pac4j 6
+* *Webclient:* Angular 20
+* Further dependency updates throughout
+
+=== Fixes
+* Duplicate or outdated answer submissions are prevented.
+* Fixed an infinite recursion with prioritization in live mode.
+
+=== Development
+* The WebSocket service authorizes through the auth service's `/jwt` endpoint instead of `/roomaccess`,
+in preparation for v4.
+* The core backend can delegate user and room management to an external service
+(`arsnova.system.external-user-management`, `arsnova.system.external-room-management`),
+in preparation for v4.
+* Null-safety annotations switched from Checker Framework to JSpecify.
+* The webclient uses standalone components and the `inject` function throughout,
+and Storybook 9.
+* Developer documentation for GraphQL and v4 has been added.
+
+[#{idprefix}v3-12-20250313]
+== 3.12.20250313
+This release adds private question series templates, filtering of Q&A in presentation mode
+and leaderboard improvements,
+and integrates single logout for SSO.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2025/february/[February Update 2025].
+
+=== Features
+* Question series templates can be private.
+Private templates can still be shared with other users.
+* Q&A posts can be filtered in presentation mode, in addition to sorting.
+* Word clouds have a setting to disable rotated words.
+* Logging out of an SSO account also logs out at the identity provider (single logout).
+
+=== Improvements
+* The leaderboard lets participants with the same score share a position and shows the top 100.
+* The character limit is raised to 2000 for contents and to 500 for answer options.
+* All content formats support the extended Markdown feature set.
+* Word clouds rotate fewer words and scale long words down.
+* Improved flashcard and short answer workflows for participants.
+* Quizzes with a leaderboard no longer have to publish correct answers.
+* Presentation mode shows a hint instead of broken views on small devices.
+* Hidden answers are excluded from question series statistics.
+
+=== Updates
+* *Server:* Spring Boot 3.4, Kotlin 2.1
+* *Webclient:* Angular 19
+* *Images:* PostgreSQL 13.20
+* Further dependency updates throughout
+
+=== Fixes
+* SAML: the Assertion Consumer Service URL is correct if the ACS index is `-1`.
+* Statistics are reset correctly after deleting answers or starting a new round.
+
+=== Development
+* *Webclient:* End-to-end tests with Playwright
+
+[#{idprefix}v3-11-20241021]
+== 3.11.20241021
+This patch release fixes security issues regarding account data and several webclient bugs.
+
+=== Fixes
+* Public endpoints no longer reveal whether an account exists.
+* Guests and unauthenticated users can no longer access profile data of other users.
+* Failed registrations for existing accounts are rate-limited per IP address
+(`arsnova.security.registration-failure-limit`, default `10`).
+* Fixed role switching.
+* Fixed processing of live feedback events for participants.
+* Fixed error handling for room access settings.
+
+[#{idprefix}v3-11-20241012]
+== 3.11.20241012
+This patch release updates the bundled dependency images and fixes the evaluation of correct answers.
+
+=== Operations
+* The Compose config no longer contains the obsolete `version` property.
+* The CouchDB image uses the QuickJS engine, which speeds up view generation.
+* Inactive accounts are checked for deletion every minute instead of every hour.
+* The webclient hides registration if the UI config sets `registrationDisabled`.
+
+=== Updates
+* *Images:* CouchDB 3.4, RabbitMQ 4.0, PostgreSQL 13.16
+
+=== Fixes
+* Fixed the evaluation of correct answers for short answer and sort contents.
+* Correct short answer terms are only shown if correct answers are published.
+* Fixed round statistics for choice contents.
+* Fixed a division by zero in prioritization charts.
+
+[#{idprefix}v3-11-20240924]
+== 3.11.20240924
+This release brings gamification: a leaderboard with nicknames, timed contents and a live mode.
+It also introduces question series types, the short answer content format and room languages.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2024/august/[Gamification Update].
+
+=== Upgrade
+* If you use SAML and rely on the default user ID attribute `uid`,
+set `arsnova.security.authentication-providers.saml.user-id-attribute: uid` explicitly.
+The default is now `urn:oasis:names:tc:SAML:attribute:subject-id`.
+* Publishing a range in the middle of a question series is no longer possible.
+Affected question series are migrated on startup and may need to be published again.
+
+=== Features
+* Leaderboard for quiz question series, with generated or self-chosen nicknames.
+Points depend on the answer time if the content has a timer.
+* Countdown timer for contents.
+* Live mode: presenters start and stop contents one by one,
+and participants follow the presentation automatically.
+* Question series types: mixed, quiz, survey and flashcards.
+* New content format: short answer.
+* Rooms can have a language, which is used for screen readers and content-related texts.
+Right-to-left scripts are supported.
+
+=== Improvements
+* The question series overview is combined with the statistics page.
+Settings moved to a dialog; sorting and publishing work via drag and drop.
+* Question series are published entirely, as a range from the first content, or in live mode.
+* Participants see their answer result in the navigation
+and can switch between answer, results and leaderboard.
+Asynchronous quizzes no longer advance automatically after answering.
+* Abstentions are shown separately and excluded from answer counts and charts.
+* CSV export and import include the content duration and short answer contents.
+* *Webclient:* Material Symbols icons
+
+=== Operations
+* SAML: the mail, first name and last name attributes can be mapped
+(`mail-attribute`, `first-name-attribute`, `last-name-attribute`).
+For SSO accounts, a display name is derived from first and last name.
+* The user ID shown on the UI is configurable via `arsnova.security.user-display-id-attribute`
+(`loginId` (default) or `mail`).
+* The SAML metadata endpoint returns custom metadata if configured.
+* `arsnova.system.api.forward-aliases` (default `true`),
+when disabled, switches alias resolution to HTTP redirects.
+* Inactive users are determined by a new last activity timestamp,
+which a migration populates on startup.
+
+=== Updates
+* *Server:* Spring Boot 3.3, Kotlin 2.0
+* *Webclient:* Angular 18
+* *Images:* nginx 1.27
+* Further dependency updates throughout
+
+=== Development
+* The endpoint for starting a single content is removed; use the question series endpoint instead.
+* A new answer endpoint responds with the answer result.
+* The auth service can generate JWTs with room roles and provides authenticated room membership endpoints.
+* UUID classes moved to a new `common` project.
+* *Webclient:* esbuild-based Angular builder, standalone components and the new control flow syntax
+
+[#{idprefix}v3-10-20240301]
+== 3.10.20240301
+This release introduces public templates for question series and the new question format
+"Find the number",
+and redesigns the Q&A search bar and the main menu.
+The server images now run on Java 21.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2024/february/[February Update 2024].
+
+=== Upgrade
+The bundled RabbitMQ moves from 3.11 to 3.12,
+which only starts if all feature flags of the previous version are enabled.
+Before pulling the new images, run `docker compose exec rabbitmq rabbitmqctl enable_feature_flag all`.
+
+=== Features
+* Public templates for question series:
+a question series can be published under a Creative Commons license and added to a room by other users.
+Templates can be reported, and administrators manage templates, tags and reports in the admin interface.
+Templates are behind the `CONTENT_GROUP_TEMPLATES` feature flag,
+which the FOSS webclient doesn't enable by default
+(enable it with `arsnova.ui.features.CONTENT_GROUP_TEMPLATES.enabled: true`).
+* New question format "Find the number":
+participants answer with a number in a defined range,
+results are grouped in a bar chart with statistics like mean, median and standard deviation.
+CSV import and export support the format.
+
+=== Improvements
+* The Q&A search and filter bar has been redesigned:
+search and sorting are always visible, active filters can be removed with one click.
+* New main menu as a navigation drawer, also used by the admin interface.
+* Up to 12 answer options for choice, sorting and prioritization questions.
+* Room and question series names may have up to 50 characters, answers to posts up to 1000.
+* Admin statistics include templates and violation reports.
+* Admin user search also finds users by ID.
+* The cookie consent dialog is only shown when needed, with a fallback to cookieless tracking.
+* Forms indicate loading and are disabled while a request is pending.
+
+=== Operations
+* New setting `arsnova.presets.template-licenses` lists the licenses offered for templates
+(SPDX identifiers).
+Don't remove licenses for which templates already exist.
+* New `/language/` API endpoint.
+
+=== Updates
+* *Server:* Java 21, Spring Boot 3.2
+* *Webclient:* Angular 17
+* *Formatting service:* Node.js 20
+* *Images:* RabbitMQ 3.12, PostgreSQL 13.14
+* Further dependency updates throughout
+
+=== Fixes
+* Question series import: prioritization questions are imported correctly,
+the option count of choice questions is validated,
+and invalid formats are rejected with 400 instead of 500.
+* Requests for a nonexistent user alias return 404 instead of failing with 500.
+* Focus mode events are only sent for published question series.
+
+=== Development
+* CouchDB design docs are now generated as JSON at build time instead of being converted at runtime.
+* CouchDB Mango queries are supported by a new repository type,
+and Mango indexes are initialized after migrations.
+* Webclient: i18n switched to Transloco, and TypeScript strict mode is fully enabled.
+
+[#{idprefix}v3-9-20230828]
+== 3.9.20230828
+This release introduces focus mode, multiple answer rounds and the editor role,
+revises the dark mode and adds a Spanish translation.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2023/august/[August Update 2023].
+
+=== Upgrade
+* Login via Facebook, Twitter and Google (`arsnova.security.oauth.*`) has been removed.
+Users who signed in this way can no longer log in; remove the settings from your configuration.
+* CAS authentication, removed in 3.8, is available again (`arsnova.security.cas.*`).
+* The room roles are renamed: creator becomes owner, executive moderator becomes moderator.
+The auth service migrates existing data automatically.
+
+=== Features
+* Focus mode synchronizes the participants' devices with the presenter's control in presentation mode.
+It is enabled per room in the room settings.
+The FOSS webclient enables it only with `arsnova.ui.features.FOCUS_MODE.enabled: true`.
+* Multiple answer rounds: a new round can be started for a question,
+and the results of the rounds can be compared in the chart.
+* Editor role: editors can edit a room in addition to moderating it.
+* Spanish translation, contributed by the community.
+
+=== Improvements
+* The participants' question series overview shows progress and can jump to the next unanswered question.
+* Revised dark mode with stronger contrast.
+* The share view in presentation mode shows the current number of users.
+* The webclient retries failed requests and caches more data, reducing the number of requests.
+* Q&A pages follow the current Q&A settings for participants and update when they change.
+
+=== Operations
+* New `/healthz` endpoint on the HTTP gateway,
+accessible without authentication from site-local networks only
+(`gateway.healthz-allowed-ip-addresses`).
+* `gateway.rate-limit.whitelisted-ips` accepts CIDR notation.
+The default now excludes all private networks from rate limiting.
+* New setting `arsnova.system.mail.localhost` sets the hostname used for SMTP (EHLO and `Message-ID`),
+for containers whose own hostname isn't resolvable by mail servers.
+* Webclient features can be enabled or disabled through the server configuration
+(`arsnova.ui.features.<FEATURE>.enabled`).
+* Less log noise from authz and the RabbitMQ image.
+
+=== Updates
+* *Server:* Spring Boot 3.1
+* *Webclient:* Angular 16
+* *Images:* nginx 1.25
+* Further dependency updates throughout
+
+=== Fixes
+* Answers are now deleted along with their question.
+* Formatted strings are trimmed after rendering.
+
+=== Development
+* Third-party authentication code and obsolete security context and WebSocket authentication logic
+have been removed; user auto-creation publishes an event before a profile is created.
+* Extension support for tenants in authz and comments; both services use native UUID columns.
+* CouchDB views are loaded from component classpaths.
+* Pre-commit hooks and Gradle version catalog/BOM handling; Storybook for the webclient.
+
+[#{idprefix}v3-8-20230427]
+== 3.8.20230427
+This patch release fixes issues in presentation mode and the Q&A settings.
+
+=== Fixes
+* Content now opens at the correct position when entering a question series.
+* Reordering contents now updates the published range correctly.
+* Contents are only deleted after confirming the dialog.
+* The Q&A threshold slider is disabled while the Q&A is disabled.
+* Presentation mode shows the control bar initially.
+* Navigating to a content from the participants' question series overview works again.
+
+=== Updates
+* Dependency updates throughout
+
+[#{idprefix}v3-8-20230217]
+== 3.8.20230217
+This patch release fixes regressions of 3.8.20230211.
+
+=== Fixes
+* Duplicating prioritization contents works again.
+* The proxy uses the service hostnames of the released Compose configuration again.
+* Layout fixes for text answer results and for the content presentation of creators
+* The delete button of the answer list is hidden in presentation mode.
+
+=== Updates
+* *Webclient:* Angular 15.1
+* Further dependency updates throughout
+
+[#{idprefix}v3-8-20230211]
+== 3.8.20230211
+This release introduces the prioritization question format,
+lets owners disable the Q&A or make it read-only,
+and moves the server to Spring Boot 3 and the webclient to Angular 15.
+All components now share the same version tag.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2023/february/[New content type: Prioritization].
+
+=== Upgrade
+* CAS authentication has been removed.
+If you use it, switch to another authentication provider before upgrading.
+* Migration of data from ARSnova 2 has been removed.
+To migrate an ARSnova 2 installation, upgrade to 3.7 first.
+
+=== Features
+* New question format prioritization: participants distribute 100 points across the answer options.
+Results are shown as a horizontal bar chart sorted by points.
+* The Q&A can be disabled in the room settings.
+Existing posts are then hidden from participants.
+* The Q&A can be switched to read-only mode,
+which prevents new posts while keeping existing ones visible.
+* Display settings for results can be set in the account settings and apply to all rooms.
+* Inactive accounts can be deleted automatically.
+Set `system.auto-deletion-thresholds.user-inactivity-period` (default `0D`, disabled)
+and optionally `system.auto-deletion-thresholds.user-inactivity-limit` (default `50` accounts per run).
+Activity is determined by the last room access.
+
+=== Improvements
+* Participants get a reworked question series overview outside of the content carousel.
+* Question series are sorted alphabetically in the room overview.
+* The Q&A pauses automatically while scrolling and offers a button to jump to new posts.
+Posts are sorted by time by default.
+* The back of flashcards can be shown in presentation mode.
+* Results are shown as percentages by default, and the unit can be switched in the content carousel.
+* Answer options of sort contents are shuffled initially in the results.
+* Login forms validate their input and show errors.
+* The webclient switched to the Material Design Components (MDC),
+which changes the look of many controls.
+
+=== Operations
+* All server components and the webclient are released with the same version tag.
+* SMTP connections use STARTTLS if the mail server supports it and has a public IP address.
+Implicit TLS can be enabled for internal mail servers that require encryption.
+* The core now records metadata about deleted entities for statistics.
+* The comments database drops the obsolete bonus token table on startup.
+* The Q&A statistics endpoint (`/stats`) is accessible without authentication.
+* Unused routes were removed from the HTTP gateway.
+* The proxy image includes additional route configs matching `+conf.d/*.app-routes.conf.include+`.
+
+=== Updates
+* *Server:* Spring Boot 3.0, which requires Java 17
+* *Webclient:* Angular 15, Chart.js 4
+* *Formatting service:* Node.js 18
+* *Images:* CouchDB 3.3, PostgreSQL 13.10
+* Further dependency updates throughout
+
+=== Fixes
+* Answer statistics no longer fail on duplicate answers stored by earlier versions.
+
+=== Development
+* The server services were merged into one repository (`arsnova-server`) with a shared Gradle build.
+* `pdk` replaces the previous `sdk` script and gains a `dev-server` command.
+* Trailing slashes are no longer accepted for URIs defined without one.
+* The pagination logic and the remaining API v2 compatibility logic were removed.
+
+[#{idprefix}v3-7-20221021]
+== 3.7.20221021
+This release adds announcements, a formatting bar, moderation of text and wordcloud answers,
+and better content management.
+The server components and the production Compose configuration now live in one repository,
+and the images moved to Docker Hub.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2022/august/[August Update 2022].
+
+=== Upgrade
+. The images moved from the GitLab registry to Docker Hub and were renamed, for example
+`registry.gitlab.com/particify/dev/foss/arsnova-backend` became `particify/arsnova-server-core`.
+Replace your Compose configuration with the one from `.docker/compose/production` in `arsnova-server`,
+then carry over your settings.
+. `docker compose pull && docker compose up -d`
+
+=== Features
+* Room announcements, managed in the room settings
+and shown to participants via the bell in the header
+* Formatting bar for Markdown and LaTeX in content, room description and Q&A inputs
+* Moderators can view question series and live feedback, and moderate answers.
+* Answers to open questions can be hidden or deleted, and wordcloud keywords can be banned.
+* Answer options of choice contents support formatting, including LaTeX.
+* Contents can be copied, moved and duplicated between question series.
+This replaces "Use in other series".
+* Rooms can be duplicated from the room list.
+* Moderators can be invited by e-mail address, including people without an account.
+
+=== Improvements
+* New navigation within a room, including direct switching between question series
+* Rooms with 15 or more participants are marked as active and sorted to the top of the room list.
+* Content lists show a preview of the formatted text.
+* New text answers appear live in the answer list.
+* Accessibility improvements throughout the webclient
+
+=== Operations
+* LDAP and mail settings can be configured through env variables in the Compose configuration.
+* Templates for the invitation mail can be configured.
+* The formatting service can render multiple texts in one request (`/render-multiple`).
+* The proxy uses Docker's DNS resolver.
+
+=== Updates
+* *Server:* Spring Boot 2.7
+* *Webclient:* Angular 14
+* *Formatting service:* Node.js 16
+* *Images:* RabbitMQ 3.11, PostgreSQL 13.8
+* Further dependency updates throughout
+
+=== Fixes
+* A participant can no longer submit multiple answers to the same content.
+* CSV import and export of wordcloud contents works again.
+* Deleting a question series deletes its contents.
+
+=== Development
+* Devcontainer configurations for all services and the webclient
+
+[#{idprefix}v3-6-20220409]
+== 3.6.20220409
+This release adds a results overview for participants,
+more presentation options and quick navigation to the presentation mode and room settings.
+The core service now runs as a Spring Boot application.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2022/march/[March Update 2022].
+
+=== Features
+* Participants see an overview of their answers after answering the contents of a question series,
+including the achieved score for quizzes.
+* The header offers buttons to open the presentation mode, the room settings and the participant view.
+* The presentation mode can show results in percent and list the answer options below the chart.
+Question series can be published from the presentation mode.
+* Administrators can add accounts in the admin interface.
+
+=== Improvements
+* Redesigned admin interface.
+* Improved Q&A post layout for participants and creators.
+* Question series lists show an icon for each content's format.
+* The account page supports accounts from single sign-on.
+* Reduced text contrast and more consistent colors, including dark mode fixes.
+* Improved room list, room search and QR code view.
+
+=== Operations
+* New `CSP_FRAME_ANCESTORS` variable sets the `frame-ancestors` directive of the
+`Content-Security-Policy` header, to control which sites may embed Particify.
+* SAML responses now have to be signed; signed assertions alone are no longer required.
+This also changes the generated SP metadata.
+* The core service image is now a plain Java image with an embedded servlet container
+instead of a WAR deployment on Jetty.
+The image no longer includes Spring Boot DevTools.
+* The nginx access log of the webclient is disabled.
+
+=== Updates
+* *Server:* Spring Boot 2.6
+* *Webclient:* Angular 13, Node.js 16
+* Further dependency updates throughout
+
+=== Fixes
+* Users are no longer redirected to the login page after logging in when their previous session had expired.
+
+=== Development
+* The core service has been migrated to Spring Boot, with Logback configured through Spring.
+* Webclient: the moderator and creator modules have been merged and the legacy component library removed.
+
+[#{idprefix}v3-5-20211223]
+== 3.5.20211223
+This release shows participants the correct options after answering,
+adds a hotkey overview, shorter URLs and stricter password rules.
+The server now runs on Java 17.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2021/november/[November Update 2021].
+
+=== Features
+* After answering a choice question, participants see the correct options.
+* A new dialog lists all keyboard shortcuts; press `H` to open it.
+* Answers of all contents of a question series can be deleted at once.
+* Passwords show a strength indicator and can be revealed while typing.
+
+=== Improvements
+* Shorter URLs that follow the current terminology (question series, live feedback).
+Existing links are redirected.
+* Consistent answering layout for all content types.
+* Login and registration forms show a logo and text.
+* Improved keyboard control and screen reader announcements.
+
+=== Operations
+* Passwords must have at least 8 characters and meet a configurable number of strength criteria
+(length of 20 or more, lower case, upper case, number, special character):
+`arsnova.security.password-strictness-level`, default `2`.
+* New `ARSNOVA_HOSTNAME_ALIASES` variable for the proxy redirects alias hostnames to the main hostname,
+over HTTPS as well when TLS is configured.
+* The Q&A service gained a setting to allow file uploads in posts.
+Its database is migrated automatically.
+
+=== Updates
+* *Server:* Java 17, Spring Boot 2.6, Kotlin 1.6
+* *Webclient:* Angular 12.2, Node.js 14.18
+* Further dependency updates throughout
+
+=== Fixes
+* Fixed WebSocket reconnection handling, and connections are no longer opened before the login is refreshed.
+* Users are redirected to the login page when room access is denied.
+
+=== Development
+* The server and webclient support multiple answer rounds per content
+and linking rooms to learning management system courses;
+the user interfaces for both are provided by extensions.
+
+[#{idprefix}v3-4-20210824]
+== 3.4.20210824
+This release redesigns the room overview, renames the features to Q&A, question series and live feedback,
+and adds Likert templates and room duplication.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2021/august/[August Update 2021].
+
+=== Upgrade
+A corrected Q&A database migration changes a checksum, so the Q&A service fails to start on an
+existing installation until it is fixed.
+
+. `docker compose pull`
+. `docker compose up -d postgresql_comment`
+. `./fix-migration-v2.sh`
+. `docker compose up -d --remove-orphans`
+
+The legacy webclient (`arsnova-mobile`) has been removed; `--remove-orphans` removes its container.
+
+=== Features
+* Redesigned room overview.
+Question series can be created there and deleted without deleting their contents first.
+* Features renamed to Q&A, question series and live feedback.
+* Likert scale contents offer several option templates.
+Existing scale contents are migrated automatically.
+* Presenters can switch between the public and the moderation list of the Q&A.
+* Rooms can be duplicated, including their contents and Q&A posts, and scheduled for deletion.
+A demo room is created from a template.
+
+=== Improvements
+* Bar chart colors depend on the question format, and bars show the answer count.
+* The participants' list of question series updates live when a series is locked or unlocked.
+* Answers to open questions can have up to 500 characters.
+* The QR code view shows the branding logo if configured.
+* Faster loading of Q&A posts with far fewer database queries.
+
+=== Operations
+* New SAML setting `arsnova.security.authentication-providers.saml.idp.entity-id`
+selects the IdP when the metadata file contains several.
+The IdP metadata setting also accepts URLs.
+* The proxy now starts on hosts without IPv6 support.
+
+=== Updates
+* *Server:* Spring Boot 2.5
+* *Webclient:* Angular 12
+* Further dependency updates throughout
+
+=== Fixes
+* Guests are no longer redirected to the login page when their token expires.
+* Fixed deleting a Q&A post's answer.
+
+[#{idprefix}v3-3-20210604]
+== 3.3.20210604
+This release adds a presentation mode for live events, the word cloud question format
+and import/export of contents.
+Rooms now use explicit memberships, and the Q&A gains an archive.
+For an overview,
+see the blog post https://www.particify.de/en/blog/news/2021/may/[May Update 2021].
+
+=== Features
+* Presentation mode: a reduced view for live events that focuses on the content,
+controlled by a control bar or the keyboard.
+It presents contents, their results and the Q&A.
+* New question format: word cloud.
+Participants answer with up to ten keywords; blank and similar answers are filtered out.
+* Import and export of the contents of a question series as CSV.
+* Q&A archive: the posts of a room can be archived (server support and webclient extension points).
+* Rooms can be protected with an optional password (server support and webclient extension points).
+
+=== Improvements
+* Participants now request a membership before accessing a room for the first time,
+and removing a room from the list cancels the membership.
+The room list is sorted by last access.
+* Redesigned room settings, including moderators and Q&A tags,
+and merged filtering and sorting in the Q&A.
+* Markdown now supports syntax highlighting, and LaTeX support was extended.
+* Charts use a color palette per theme.
+* Improved keyboard control and accessibility.
+
+=== Operations
+* New metrics for daily, weekly and monthly active users,
+room membership activity, running room sessions and WebSocket/STOMP traffic,
+plus management endpoints exposing WebSocket and room statistics.
+* The comment service now manages its schema with Flyway;
+existing databases are migrated automatically, adding missing indexes and a foreign key.
+* Existing room access data is migrated automatically to the new participant access model.
+* Auto-generated mails carry the RFC 3834 `Auto-Submitted` header.
+
+=== Development
+* Webclient: routing configuration is now extensible through extensions.
+
+[#{idprefix}v3-2-20210411]
+== 3.2.20210411
+This release adds the flashcard and sort question formats,
+gives question series control over which contents are published,
+and removes the legacy v2 API.
+The webclient got a mobile-friendly navigation bar and an accessibility overhaul.
+
+=== Upgrade
+* The v2 API, including its Socket.IO server and legacy live feedback handling, has been removed.
+Clients that still use it, such as the legacy 2.x client, no longer work.
+Rooms from v2 can still be migrated.
+
+=== Features
+* New question format: flashcards.
+* New question format: sort, with statistics and evaluation.
+* Question series control publishing:
+a range of published contents, locking, and separate publishing of the correct options.
+Participants are notified about newly published contents.
+* Login with a username for username/password providers other than the built-in one (e.g. LDAP).
+
+=== Improvements
+* Mobile-friendly navigation bar for switching between Q&A, question series and live feedback.
+* Accessibility of the entire webclient was revised.
+* Redesigned content list of a question series, optimized for mobile devices.
+* Every page has a title.
+* The webclient retries loading its configuration with exponential backoff
+and redirects to the login page when a session has expired.
+
+=== Operations
+* Rate limiting in the gateway now uses the client's IP address and respects forwarded headers;
+its defaults were adjusted.
+* Metrics via Spring Actuator for the gateway, plus cache and CouchDB metrics for the core service.
+Management endpoints are routed through the gateway and require a token.
+* Room access handling moved to the auth service.
+* Database migrations run automatically to move publishing state from contents to question series
+and to fix inconsistent correct options.
+
+=== Updates
+* *Server:* Spring Cloud 2020 (Ilford)
+* *Webclient:* Angular 11.2, Chart.js 3
+* Further dependency updates throughout
+
+=== Fixes
+* Rooms imported from v2 are no longer marked as closed;
+a migration reopens rooms imported before.
+
+=== Development
+* Question series endpoints use IDs in their URIs and support `PATCH`.
+* Multi-entity requests return entities in the order of the requested IDs.
+* Webclient: new extension points for attachments, header logo and footer reference.
+Entities are cached client-side and updated from change events.
+
+[#{idprefix}v3-1-20210121]
+== 3.1.20210121
+This is the first release of ARSnova 3, a rewrite of server and webclient.
+ARSnova now uses a rolling release model: all services are published as container images
+and updated continuously, with versions named after their release date.
+
+=== Upgrade
+* ARSnova 3 is deployed with Docker Compose.
+* Data from ARSnova 2 can be migrated: the core service migrates a v2 CouchDB database,
+including rooms, contents, answers and Q&A posts, and individual rooms can be imported.
+* Legacy v2 endpoints are redirected by the proxy and can be disabled.
+
+=== Features
+* A new Angular webclient replaces the 2.x client,
+with a user home listing all rooms instead of separate lecturer and participant logins.
+* Rooms have creators, moderators and participants.
+Rooms can be transferred to another creator.
+* Moderated Q&A: posts can be auto-acknowledged or require approval by a moderator;
+posts can be answered, tagged, marked, favored and banned.
+* Question series with choice, yes/no, text, slide and scale contents, abstentions,
+statistics and live feedback.
+* Markdown and LaTeX formatting rendered by a dedicated formatting service.
+* Login with local accounts, SSO (e.g. SAML, CAS, OIDC) or as a guest.
+
+=== Operations
+* The backend is split into services, each published as its own image:
+** core (Java, CouchDB): rooms, question series, answers and users
+** HTTP gateway (Kotlin, Spring Cloud Gateway): routing, JWT handling, rate limiting
+** WebSocket gateway (Kotlin): live updates over STOMP via RabbitMQ
+** auth service (Kotlin, PostgreSQL): room access and roles
+** comment service (Java, PostgreSQL): the Q&A
+** formatting service: Markdown and LaTeX rendering
+* An nginx proxy serves the webclient and routes the API, with optional TLS.
+
+=== Development
+* Services communicate through RabbitMQ events; the core service publishes room and content events.
+* The webclient has extension points to add proprietary modules without forking.
