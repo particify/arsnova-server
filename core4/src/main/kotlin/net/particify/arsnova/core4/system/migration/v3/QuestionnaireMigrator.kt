@@ -27,6 +27,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClientException
+import tools.jackson.databind.JsonNode
 
 /**
  * A content listed by several groups becomes an independent copy in each of them, answers included.
@@ -57,17 +58,37 @@ class QuestionnaireMigrator(
       return
     }
     val mapper = QuestionnaireFormatMapper()
-    couchdbMigrator.migrate<ContentGroupV3> {
-      migrateGroup(it, mapper)
-      entityManager.flush()
-      // Later flushes would otherwise dirty-check every earlier series of the page again.
-      entityManager.clear()
-      null
+    val writtenContentIds = mutableSetOf<UUID>()
+    Prefetcher(PREFETCH_SERIES, ::fetchSeries).use { prefetcher ->
+      couchdbMigrator.migrate<ContentGroupV3>(
+          onPage = { docs -> prefetcher.schedule(docs.map(SeriesRef::of)) }) {
+            migrateGroup(it, mapper, writtenContentIds, prefetcher)
+            entityManager.flush()
+            // Later flushes would otherwise dirty-check every earlier series of the page again.
+            entityManager.clear()
+            null
+          }
     }
     mapper.logDroppedTextSummary()
   }
 
-  private fun migrateGroup(group: ContentGroupV3, mapper: QuestionnaireFormatMapper) {
+  /**
+   * Runs ahead of the series being migrated, so it only reads CouchDB, and leaves the documents
+   * unconverted for the migrating thread. It fetches the answers of every content found, as which
+   * of them map is decided while migrating.
+   */
+  private fun fetchSeries(series: SeriesRef): SeriesDocuments {
+    val contents = couchdbMigrator.fetchDocumentsByIds(series.contentIds)
+    return SeriesDocuments(
+        contents, findAnswersByContentIds(contents.map { it.path("_id").asString() }))
+  }
+
+  private fun migrateGroup(
+      group: ContentGroupV3,
+      mapper: QuestionnaireFormatMapper,
+      writtenContentIds: MutableSet<UUID>,
+      prefetcher: Prefetcher<SeriesRef, SeriesDocuments>,
+  ) {
     val id = UuidHelper.stringToUuid(group.id)!!
     val room =
         UuidHelper.stringToUuid(group.roomId)?.let { entityManager.find(Room::class.java, it) }
@@ -75,11 +96,16 @@ class QuestionnaireMigrator(
       logger.warn("Series {} skipped: room {} not found.", group.id, group.roomId)
       return
     }
-    val context = GroupContext(group, room.auditMetadata.createdBy!!, mapper)
+    val context = GroupContext(group, room.auditMetadata.createdBy!!, mapper, writtenContentIds)
     val questionnaire = newQuestionnaire(id, room, context)
-    val contents = migrateContents(questionnaire, context)
-    val sources = findAnswersByContentIds(contents.map { it.source.id })
-    val answers = contents.map { mapAnswers(it, sources.getValue(it.source.id), mapper) }
+    val documents = prefetcher.take(SeriesRef(group.id, group.contentIds.distinct()))
+    val sources = documents.contents.map { couchdbMigrator.toDocument<ContentV3>(it) }
+    val contents = migrateContents(questionnaire, sources, context)
+    val answers =
+        contents.map { content ->
+          val answerDocs = documents.answers.getValue(content.source.id)
+          mapAnswers(content, answerDocs.map { couchdbMigrator.toDocument<AnswerV3>(it) }, mapper)
+        }
     questionnaire.contents.addAll(contents.map { it.content })
     // Before the tombstone insert, whose automatic flush would otherwise order it unpredictably.
     entityManager.persist(questionnaire)
@@ -91,6 +117,7 @@ class QuestionnaireMigrator(
       if (live) questionnaire.activeRound = round
     }
     questionnaire.publishedUpToContent = publishedUpToContent(group, contents)
+    writtenContentIds += contents.map { it.content.id!! }
   }
 
   private fun newQuestionnaire(id: UUID, room: Room, context: GroupContext): Questionnaire {
@@ -136,18 +163,17 @@ class QuestionnaireMigrator(
 
   private fun migrateContents(
       questionnaire: Questionnaire,
+      sources: List<ContentV3>,
       context: GroupContext
   ): List<MigratedContent> {
     val contentIds = context.group.contentIds.distinct()
-    val existingIds = findExistingContentIds(contentIds.map { UuidHelper.stringToUuid(it)!! })
-    val sources = couchdbMigrator.fetchByIds<ContentV3>(contentIds)
     (contentIds - sources.map { it.id }.toSet()).forEach {
       logger.warn("Content {} listed by series {} not found.", it, context.group.id)
     }
     val attributions = templateAttributions(sources)
     return sources.mapNotNull { source ->
       context.mapper.mapContent(source)?.let {
-        val id = contentId(source.id, context.group.id, existingIds)
+        val id = contentId(source.id, context.group.id, context.writtenContentIds)
         val content = newContent(id, source, it, questionnaire, context)
         content.sourceTemplateId
             ?.let { templateId -> attributions[templateId] }
@@ -165,15 +191,6 @@ class QuestionnaireMigrator(
       couchdbMigrator
           .fetchByIds<ContentGroupTemplateV3>(contents.mapNotNull { it.groupTemplateId }.distinct())
           .associate { UuidHelper.stringToUuid(it.id)!! to it.templateAttribution() }
-
-  private fun findExistingContentIds(ids: List<UUID>): Set<UUID> =
-      if (ids.isEmpty()) setOf()
-      else
-          entityManager
-              .createQuery("SELECT c.id FROM Content c WHERE c.id IN :ids", UUID::class.java)
-              .setParameter("ids", ids)
-              .resultList
-              .toSet()
 
   private fun newContent(
       id: UUID,
@@ -287,8 +304,8 @@ class QuestionnaireMigrator(
    * The answers of each content in view order, demo answers included, with one request for all
    * contents and further ones only for the contents with more answers than one page holds.
    */
-  private fun findAnswersByContentIds(contentIds: List<String>): Map<String, List<AnswerV3>> {
-    val answers = contentIds.associateWith { mutableListOf<AnswerV3>() }
+  private fun findAnswersByContentIds(contentIds: List<String>): Map<String, List<JsonNode>> {
+    val answers = contentIds.associateWith { mutableListOf<JsonNode>() }
     var pages = contentIds.map { AnswerPage(it, listOf(it), null) }
     while (pages.isNotEmpty()) {
       val results =
@@ -302,12 +319,7 @@ class QuestionnaireMigrator(
       pages =
           pages.zip(results).mapNotNull { (page, result) ->
             val rows = result.rows
-            answers
-                .getValue(page.contentId)
-                .addAll(
-                    rows.take(COUCHDB_RESULT_LIMIT).map {
-                      couchdbMigrator.toDocument<AnswerV3>(it.doc)
-                    })
+            answers.getValue(page.contentId).addAll(rows.take(COUCHDB_RESULT_LIMIT).map { it.doc })
             rows.getOrNull(COUCHDB_RESULT_LIMIT)?.let { next ->
               AnswerPage(page.contentId, next.key!!, next.id)
             }
@@ -323,10 +335,41 @@ class QuestionnaireMigrator(
             logger.debug("Answer {} has no creator.", answer.id)
           }
 
+  /**
+   * [writtenContentIds] holds the IDs of the contents this step has written, which are the only
+   * series contents in the table: the step runs only while there are no series, and template
+   * contents come from other documents, whose IDs never equal a content's.
+   */
   private data class GroupContext(
       val group: ContentGroupV3,
       val ownerId: UUID,
       val mapper: QuestionnaireFormatMapper,
+      val writtenContentIds: Set<UUID>,
+  )
+
+  /** A series as the prefetch sees it: its ID and the distinct IDs of its contents. */
+  private data class SeriesRef(val id: String, val contentIds: List<String>) {
+    companion object {
+      /**
+       * Read from the unconverted document on the migrating thread, before its conversion strips
+       * NUL from it, so that no node is shared with the prefetch threads. A series whose conversion
+       * yields other IDs is fetched when it is taken.
+       */
+      fun of(doc: JsonNode) =
+          SeriesRef(
+              doc.path("_id").asString(),
+              doc.path("contentIds")
+                  .values()
+                  .filter { it.isString }
+                  .map { it.stringValue() }
+                  .distinct())
+    }
+  }
+
+  /** The CouchDB documents of a series: its contents and their answers by content ID. */
+  private data class SeriesDocuments(
+      val contents: List<JsonNode>,
+      val answers: Map<String, List<JsonNode>>,
   )
 
   private data class MigratedContent(
@@ -353,6 +396,9 @@ class QuestionnaireMigrator(
   }
 
   companion object {
+    /** The series whose CouchDB documents are fetched ahead, and so the parallel requests. */
+    private const val PREFETCH_SERIES = 4
+
     private fun contentId(contentId: String, groupId: String, existingIds: Set<UUID>): UUID {
       val id = UuidHelper.stringToUuid(contentId)!!
       return if (id in existingIds) UUID.nameUUIDFromBytes("$contentId:$groupId".toByteArray())

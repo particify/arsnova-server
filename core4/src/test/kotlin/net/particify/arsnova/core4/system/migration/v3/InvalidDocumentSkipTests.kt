@@ -37,6 +37,7 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
   private val room = id('a', ID_OFFSET + 1)
   private val roomWithInvalidOwner = id('a', ID_OFFSET + 2)
   private val roomWithoutName = id('a', ID_OFFSET + 3)
+  private val seriesWithInvalidAnswer = id('c', ID_OFFSET)
   private val invalidSeries = id('c', ID_OFFSET + 1)
   private val siblingSeries = id('c', ID_OFFSET + 2)
   private val seriesOfSkippedRoom = id('c', ID_OFFSET + 3)
@@ -54,15 +55,17 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
       listOf(
           announcement(id('4', ID_OFFSET + 1), room),
           announcement(id('4', ID_OFFSET + 2), roomWithInvalidOwner))
-  private val contents = (1..4).map { content(id('d', ID_OFFSET + it)) }
+  private val contents = (1..5).map { content(id('d', ID_OFFSET + it)) }
   private val answers =
       listOf(
           answer(1, contents[0], missingAnswerer),
           answer(2, contents[1], INVALID_ID),
           answer(3, contents[2], siblingAnswerer),
-          answer(4, contents[3], siblingAnswerer))
+          answer(4, contents[3], siblingAnswerer),
+          answer(5, contents[4], siblingAnswerer) + ("points" to "not-a-number"))
   private val series =
       listOf(
+          series(seriesWithInvalidAnswer, room, listOf(contents[4])),
           series(invalidSeries, room, contents.take(2)),
           series(siblingSeries, room, listOf(contents[2])),
           series(seriesOfSkippedRoom, roomWithInvalidOwner, listOf(contents[3])))
@@ -147,6 +150,15 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
         listOf<UUID>(), existing("questionnaire.content", contents[0].id(), contents[1].id()))
     Assertions.assertEquals(0, rowsOfContents("questionnaire.round r", contents.take(2)))
     Assertions.assertEquals(listOf<UUID>(), existing("\"user\".\"user\"", missingAnswerer))
+  }
+
+  /** Its answers are fetched ahead, but converted while it is migrated. */
+  @Test
+  fun shouldSkipASeriesWithAnAnswerWhichDoesNotFitTheModel() {
+    Assertions.assertEquals(
+        listOf<UUID>(), existing("questionnaire.questionnaire", seriesWithInvalidAnswer))
+    Assertions.assertEquals(listOf<UUID>(), existing("questionnaire.content", contents[4].id()))
+    Assertions.assertEquals(0, rowsOfContents("questionnaire.round r", listOf(contents[4])))
   }
 
   @Test

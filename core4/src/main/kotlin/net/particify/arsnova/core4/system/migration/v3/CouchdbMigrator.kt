@@ -49,12 +49,19 @@ class CouchdbMigrator(
    * Migrates every document of [T] with [fn], which returns the entities to persist. With
    * `skip-invalid-documents`, a document whose conversion or [fn] fails with an error of the
    * application is skipped. For it to leave nothing behind, [fn] has to parse and map everything
-   * before it writes anything.
+   * before it writes anything. [onPage] receives the unconverted documents of each page before they
+   * are migrated, including those which turn out to be invalid.
    */
-  final inline fun <reified T : Entity> migrate(noinline fn: (doc: T) -> Any?) =
-      migrate(T::class.java, fn)
+  final inline fun <reified T : Entity> migrate(
+      noinline onPage: (docs: List<JsonNode>) -> Unit = {},
+      noinline fn: (doc: T) -> Any?
+  ) = migrate(T::class.java, onPage, fn)
 
-  fun <T : Entity> migrate(type: Class<T>, fn: (doc: T) -> Any?) {
+  fun <T : Entity> migrate(
+      type: Class<T>,
+      onPage: (docs: List<JsonNode>) -> Unit,
+      fn: (doc: T) -> Any?
+  ) {
     val design = type.simpleName
     var startKey: String? = "\"\""
     var count = 0
@@ -64,6 +71,7 @@ class CouchdbMigrator(
     entityManager.unwrap<Session>(Session::class.java).jdbcBatchSize = JDBC_BATCH_SIZE
     while (startKey != null) {
       val rows = queryData(design, startKey).rows
+      onPage(rows.take(COUCHDB_RESULT_LIMIT).map { it.doc })
       rows.take(COUCHDB_RESULT_LIMIT).chunked(JDBC_BATCH_SIZE).forEach {
         migrateChunk(type, it, fn)
       }
@@ -137,7 +145,11 @@ class CouchdbMigrator(
   final inline fun <reified T : Entity> fetchByIds(ids: Collection<String>): List<T> =
       fetchByIds(ids, T::class.java)
 
-  fun <T : Entity> fetchByIds(ids: Collection<String>, type: Class<T>): List<T> {
+  fun <T : Entity> fetchByIds(ids: Collection<String>, type: Class<T>): List<T> =
+      fetchDocumentsByIds(ids).map { toDocument(it, type) }
+
+  /** Like [fetchByIds], with the documents left for [toDocument]. */
+  fun fetchDocumentsByIds(ids: Collection<String>): List<JsonNode> {
     if (ids.isEmpty()) return listOf()
     val response =
         couchdbClient
@@ -150,7 +162,6 @@ class CouchdbMigrator(
     return response.rows
         // A deleted document has a row whose document is null.
         .mapNotNull { row -> row.doc?.takeIf { it.isObject } }
-        .map { toDocument(it, type) }
   }
 
   final inline fun <reified T : Entity> toDocument(node: JsonNode): T =

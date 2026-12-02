@@ -57,12 +57,8 @@ class TombstoneUsers(@PersistenceContext private val entityManager: EntityManage
    */
   fun createMissing(createdAtById: Map<UUID, Instant>): Int {
     if (createdAtById.isEmpty()) return 0
-    val existing = findExisting(createdAtById.keys)
     val deletedAt = Instant.now()
-    return createdAtById.entries
-        .filter { it.key !in existing }
-        .chunked(ID_CHUNK_SIZE)
-        .sumOf { insertTombstones(it, deletedAt) }
+    return createdAtById.entries.chunked(ID_CHUNK_SIZE).sumOf { insertTombstones(it, deletedAt) }
   }
 
   private fun insertTombstones(
