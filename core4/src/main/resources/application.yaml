@@ -107,6 +107,8 @@ mail:
 
 cache:
   specs:
+    # Short-lived, since only changes within this instance evict it.
+    authenticated-users: expireAfterWrite=30s,maximumSize=100000
     rendered-texts: expireAfterWrite=4h,maximumSize=10000
 
 common:

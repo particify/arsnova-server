@@ -4,7 +4,6 @@
 package net.particify.arsnova.core4.security.internal
 
 import java.util.UUID
-import net.particify.arsnova.core4.user.AuthenticatedUser
 import net.particify.arsnova.core4.user.UserService
 import org.springframework.security.authentication.AuthenticationProvider
 import org.springframework.security.authentication.BadCredentialsException
@@ -23,7 +22,7 @@ class UserJwtAuthenticationProvider(
     try {
       val jwt = jwtUtils.decodeJwt(authentication.credentials as String)
       val user =
-          userService.loadUserById(UUID.fromString(jwt.subject))?.let(AuthenticatedUser::of)
+          userService.loadAuthenticatedUserById(UUID.fromString(jwt.subject))
               ?: throw BadCredentialsException("User for JWT not found.")
       val authorities = userAuthorities.of(user).plus(authentication.authorities)
       return UserJwtAuthentication(token, user, authorities, jwt.expiresAt)

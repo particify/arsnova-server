@@ -20,6 +20,7 @@ import net.particify.arsnova.core4.security.RefreshCookieComponent
 import net.particify.arsnova.core4.security.RefreshCookiePolicy
 import net.particify.arsnova.core4.security.config.JwtConfiguration
 import net.particify.arsnova.core4.security.securityProperties
+import net.particify.arsnova.core4.user.AuthenticatedUser
 import net.particify.arsnova.core4.user.Role
 import net.particify.arsnova.core4.user.User
 import net.particify.arsnova.core4.user.UserService
@@ -268,6 +269,8 @@ private class SingleUserService(private val user: User) : UserService {
   override fun loadUserById(id: UUID) = user.takeIf { it.id == id }
 
   override fun getUserById(id: UUID): User = error(UNSUPPORTED)
+
+  override fun loadAuthenticatedUserById(id: UUID): AuthenticatedUser = error(UNSUPPORTED)
 
   override fun loadUserByUsername(username: String) = error(UNSUPPORTED)
 
