@@ -41,6 +41,15 @@ class MailServiceImpl(
 
   override val configured = mailProperties.host != null && mailProperties.senderAddress != null
 
+  init {
+    if (mailProperties.implicitTls != null) {
+      throw InvalidConfigurationPropertyValueException(
+          "mail.implicit-tls",
+          mailProperties.implicitTls,
+          "Replaced by mail.tls: implicit, the default on port 465.")
+    }
+  }
+
   // Half a mail configuration would only fail once the first mail is due, so it fails the start.
   init {
     if (mailProperties.senderAddress == null && mailProperties.host != null) {

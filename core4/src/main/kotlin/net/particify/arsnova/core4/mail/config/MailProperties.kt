@@ -16,12 +16,21 @@ data class MailProperties(
     val senderName: String? = null,
     val host: String? = null,
     val port: Int = 0,
-    val implicitTls: Boolean = false,
+    /** Decided by the port if unset: implicit on 465, STARTTLS on any other. */
+    val tls: Tls? = null,
+    /** Replaced by [tls]; only bound to fail the start of an installation which still sets it. */
+    val implicitTls: String? = null,
     val username: String? = null,
     val password: String? = null,
     val localhost: String? = null,
     @field:Valid val footer: List<Footer> = emptyList()
 ) {
+  enum class Tls {
+    IMPLICIT,
+    NONE,
+    STARTTLS
+  }
+
   data class Footer(
       @field:LanguageIso639 val language: String? = null,
       val lines: List<List<String>> = emptyList(),

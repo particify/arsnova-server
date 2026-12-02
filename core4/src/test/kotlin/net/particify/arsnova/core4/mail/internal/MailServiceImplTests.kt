@@ -110,6 +110,17 @@ class MailServiceImplTests {
     Assertions.assertEquals("mail.sender-address", exception.name)
   }
 
+  @Test
+  fun shouldRejectImplicitTls() {
+    val exception =
+        assertThrows<InvalidConfigurationPropertyValueException> {
+          createMailService(
+              MailProperties(
+                  senderAddress = "sender@example.com", host = "localhost", implicitTls = "true"))
+        }
+    Assertions.assertEquals("mail.implicit-tls", exception.name)
+  }
+
   private fun createMailService(mailProperties: MailProperties) =
       MailServiceImpl(
           mailSender,

@@ -103,6 +103,11 @@ Mail is sent once `mail.host` and `mail.sender-address` are both set.
 enabled, as they are by default, since their verification and password reset rely on mail.
 `mail.sender-name` is optional; without it, mails carry the bare address as their sender.
 
+`mail.tls` sets how the connection to the mail server is encrypted: `implicit` for TLS from the
+start, `starttls` for STARTTLS, without which mail is then not sent, or `none` for no encryption.
+Unset, it follows `mail.port`: `implicit` on port 465, `starttls` on any other, including the
+default of 25.
+
 `security.jwt.secret` and `security.challenge.secret` are required as well but are not configured
 there.
 `update-config` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env` whenever they are

@@ -53,6 +53,7 @@ mail:
   sender-name: arsnova
   host: mailpit
   port: 1025
+  tls: none
 
 service:
   root-url: http://localhost:4200

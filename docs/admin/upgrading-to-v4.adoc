@@ -126,6 +126,11 @@ optional.
 An installation with local accounts enabled that relied on the implicit `localhost` mail host
 now has to set `mail.host` explicitly or it will not start.
 
+`mail.implicit-tls` was replaced by `mail.tls: implicit`, which is the default on port 465;
+`core4` will not start while the old setting is present.
+Where v3 used STARTTLS only if the server offered it, and never for a host on a local address,
+v4 requires it on any other port, so a mail server without TLS now needs `mail.tls: none`.
+
 `core4` needs `security.challenge.secret` as well, and it is not set here: `update-config`
 generates `CHALLENGE_SECRET` into `local.env`, since nothing else reads it and nobody has to know
 it.
@@ -151,7 +156,7 @@ Do not carry them into the v3 core's file.
 |v3 |v4
 
 |`arsnova.system.root-url` |`service.root-url`
-|`arsnova.system.mail.*` |`mail.*`, same leaf names
+|`arsnova.system.mail.*` |`mail.*`, same leaf names except `implicit-tls`
 |`arsnova.system.formatting-service.{enabled,host-url}` |`common.text-rendering.{enabled,service-url}`
 |`arsnova.system.message-broker.rabbitmq.*` |`spring.rabbitmq.*`
 |`arsnova.security.jwt.server-id` |`security.jwt.issuer`

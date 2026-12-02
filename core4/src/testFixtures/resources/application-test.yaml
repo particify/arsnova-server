@@ -20,6 +20,7 @@ mail:
   sender-address: arsnova@localhost
   sender-name: arsnova
   host: localhost
+  tls: none
 
 service:
   root-url: http://localhost:4200
