@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.nimbusds.jwt.SignedJWT
+import jakarta.websocket.Session
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -19,23 +20,32 @@ import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.TestcontainersConfiguration
 import net.particify.arsnova.core4.user.UserService
 import org.altcha.altcha.v2.Altcha
+import org.apache.tomcat.websocket.Constants
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.AuthenticationException
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.web.socket.WebSocketHandler
+import org.springframework.web.socket.WebSocketSession
+import org.springframework.web.socket.adapter.NativeWebSocketSession
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator
 import tools.jackson.databind.json.JsonMapper
 
 private const val TIMEOUT_SECONDS = 10L
@@ -52,12 +62,34 @@ private const val OTHER_QUERY = """userByDisplayId(displayId: "unknown") { id }"
 private const val PASSWORD_RESET =
     """mutation { requestUserPasswordReset(mailAddress: "unknown@example.com") }"""
 
+@TestConfiguration(proxyBeanMethods = false)
+class RecordingWebSocketSessionTestConfiguration {
+  @Bean @Primary fun recordingWebSocketSessionExpiry() = RecordingWebSocketSessionExpiry()
+}
+
+/** Hands out the sessions which the endpoint passes to its handler, by their query string. */
+class RecordingWebSocketSessionExpiry : WebSocketSessionExpiry() {
+  private val established = ConcurrentHashMap<String, CompletableFuture<WebSocketSession>>()
+
+  override fun decorate(handler: WebSocketHandler): WebSocketHandler =
+      super.decorate(
+          object : WebSocketHandlerDecorator(handler) {
+            override fun afterConnectionEstablished(session: WebSocketSession) {
+              session.uri?.query?.let { established(it).complete(session) }
+              super.afterConnectionEstablished(session)
+            }
+          })
+
+  fun established(query: String): CompletableFuture<WebSocketSession> =
+      established.computeIfAbsent(query) { CompletableFuture() }
+}
+
 /** Solving takes a single attempt, so that every test can afford several challenges. */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["security.challenge.iteration-cost=1", "security.challenge.max-iterations=1"])
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, RecordingWebSocketSessionTestConfiguration::class)
 class ReusableChallengeTokenHttpTests {
   @LocalServerPort var port: Int = 0
   @Autowired lateinit var jsonMapper: JsonMapper
@@ -66,6 +98,7 @@ class ReusableChallengeTokenHttpTests {
   @Autowired lateinit var userService: UserService
   @Autowired lateinit var userJwtAuthenticationProvider: UserJwtAuthenticationProvider
   @Autowired lateinit var challengeAuthenticationProvider: ChallengeAuthenticationProvider
+  @Autowired lateinit var sessionExpiry: RecordingWebSocketSessionExpiry
 
   private val client = HttpClient.newHttpClient()
 
@@ -162,12 +195,7 @@ class ReusableChallengeTokenHttpTests {
   @Test
   fun shouldNotAuthenticateWebSocketSession() {
     val closed = CompletableFuture<Pair<Int, String>>()
-    val webSocket =
-        client
-            .newWebSocketBuilder()
-            .subprotocols("graphql-transport-ws")
-            .buildAsync(URI("ws://localhost:$port/api/graphql/ws"), ClosingListener(closed))
-            .get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    val webSocket = connectWebSocket(closed)
     val token = issueToken(solveChallenge())
     val init =
         mapOf(
@@ -176,6 +204,33 @@ class ReusableChallengeTokenHttpTests {
     webSocket.sendText(jsonMapper.writeValueAsString(init), true).get()
     val (code, reason) = closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
     Assertions.assertEquals(UNAUTHORIZED_CLOSE_CODE, code, "Closed with $code: '$reason'")
+  }
+
+  /**
+   * Tomcat applies the timeout only if the session it created carries it as a `Long`. Asserted on
+   * that session, because a close frame cannot be delayed past Tomcat's default of 50 ms but within
+   * the timeout without racing against the latter.
+   */
+  @Test
+  fun shouldGiveCloseFramesOfWebSocketSessionMoreTimeThanTomcatDefault() {
+    val query = "session=${UUID.randomUUID()}"
+    val webSocket = connectWebSocket(CompletableFuture(), query)
+    try {
+      val session = sessionExpiry.established(query).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+      val nativeSession =
+          Assertions.assertInstanceOf(NativeWebSocketSession::class.java, session)
+              .getNativeSession(Session::class.java)
+      val timeout =
+          Assertions.assertInstanceOf(
+              Long::class.javaObjectType,
+              nativeSession
+                  ?.userProperties
+                  ?.get(Constants.ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT_PROPERTY))
+      Assertions.assertTrue(
+          timeout > Constants.DEFAULT_ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT, "Timeout: $timeout ms")
+    } finally {
+      webSocket.abort()
+    }
   }
 
   @Test
@@ -298,6 +353,18 @@ class ReusableChallengeTokenHttpTests {
     Assertions.assertTrue(
         data.isMissingNode || data.isNull || data.all { it.isNull }, response.body())
   }
+
+  private fun connectWebSocket(
+      closed: CompletableFuture<Pair<Int, String>>,
+      query: String? = null
+  ): WebSocket =
+      client
+          .newWebSocketBuilder()
+          .subprotocols("graphql-transport-ws")
+          .buildAsync(
+              URI("ws", null, "localhost", port, "/api/graphql/ws", query, null),
+              ClosingListener(closed))
+          .get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
   private fun solveChallenge(): String {
     val response = send(request("/challenge").GET().build())
