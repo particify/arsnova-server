@@ -10,7 +10,11 @@ extend type Query {
   adminRoomStats: AdminRoomStats
   adminUserStats: AdminUserStats
   adminAnnouncementStats: AdminAnnouncementStats
+  adminAnswerStats: AdminAnswerStats
+  adminContentStats: AdminContentStats
   adminQnaStats: AdminQnaStats
+  adminQuestionnaireStats: AdminQuestionnaireStats
+  adminTemplateStats: AdminTemplateStats
   adminViolationReportStats: AdminViolationReportStats
 }
 
@@ -46,6 +50,56 @@ type AdminAnnouncementStats {
 
 type AdminQnaStats {
   postCount: Int!
+}
+
+type AdminAnswerStats {
+  totalCount: Int!
+  countsByType: [ContentTypeCount!]!
+}
+
+type AdminContentStats {
+  totalCount: Int!
+  countsByType: [ContentTypeCount!]!
+}
+
+type ContentTypeCount {
+  type: ContentType!
+  count: Int!
+}
+
+type AdminQuestionnaireStats {
+  totalCount: Int!
+  publishedCount: Int!
+  fromTemplateCount: Int!
+  countsByType: [QuestionnaireTypeCount!]!
+  countsByPublishingMode: [QuestionnairePublishingModeCount!]!
+}
+
+type QuestionnaireTypeCount {
+  type: QuestionnaireType!
+  count: Int!
+}
+
+type QuestionnairePublishingModeCount {
+  mode: QuestionnairePublishingMode!
+  count: Int!
+}
+
+type AdminTemplateStats {
+  totalCount: Int!
+  contentCount: Int!
+  countsByLanguage: [TemplateLanguageCount!]!
+  countsByLicense: [TemplateLicenseCount!]!
+}
+
+type TemplateLanguageCount {
+  language: String!
+  count: Int!
+}
+
+type TemplateLicenseCount {
+  license: TemplateLicense
+  count: Int!
 }
 
 type AdminViolationReportStats {

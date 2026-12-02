@@ -36,4 +36,17 @@ interface ContentRepository : JpaRepository<Content, UUID> {
   fun findRoomlessQuestionnaireIdsByContentTextLike(pattern: String): List<UUID>
 
   fun deleteByQuestionnaireId(questionnaireId: UUID): Int
+
+  fun countByQuestionnaireRoomIdIsNotNull(): Long
+
+  fun countByQuestionnaireRoomIdIsNull(): Long
+
+  /** Pairs of format and count. */
+  @Query(
+      value =
+          "SELECT c.format_data ->> 'format', COUNT(*) FROM questionnaire.content c " +
+              "JOIN questionnaire.questionnaire q ON q.id = c.questionnaire_id " +
+              "WHERE q.room_id IS NOT NULL GROUP BY 1 ORDER BY 1",
+      nativeQuery = true)
+  fun countByQuestionnaireRoomIdIsNotNullGroupedByFormat(): List<Array<Any>>
 }
