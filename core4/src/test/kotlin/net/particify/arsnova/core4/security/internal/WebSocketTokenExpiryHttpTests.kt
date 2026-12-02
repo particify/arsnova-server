@@ -59,7 +59,7 @@ class WebSocketTokenExpiryHttpTests {
   private val client = HttpClient.newHttpClient()
   private val jsonMapper = JsonMapper.builder().build()
   private val messages = LinkedBlockingQueue<Map<*, *>>()
-  private val closed = CompletableFuture<Pair<Int, Instant>>()
+  private val closed = CompletableFuture<Triple<Int, String, Instant>>()
   private lateinit var webSocket: WebSocket
 
   @AfterEach
@@ -76,8 +76,8 @@ class WebSocketTokenExpiryHttpTests {
     Assertions.assertEquals("connection_ack", receive()["type"])
     subscribe()
 
-    val (code, closedAt) = closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-    Assertions.assertEquals(TOKEN_EXPIRED_CODE, code)
+    val (code, reason, closedAt) = closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    Assertions.assertEquals(TOKEN_EXPIRED_CODE, code, "Closed with $code: '$reason'")
     Assertions.assertFalse(closedAt.isBefore(closesAt), "Closed at $closedAt before $closesAt")
     Assertions.assertTrue(
         closedAt.isBefore(closesAt.plus(CLOSE_TOLERANCE)), "Closed at $closedAt after $closesAt")
@@ -170,8 +170,12 @@ class WebSocketTokenExpiryHttpTests {
         statusCode: Int,
         reason: String
     ): CompletionStage<*>? {
-      closed.complete(statusCode to Instant.now())
+      closed.complete(Triple(statusCode, reason, Instant.now()))
       return null
+    }
+
+    override fun onError(webSocket: WebSocket, error: Throwable) {
+      closed.completeExceptionally(error)
     }
   }
 }

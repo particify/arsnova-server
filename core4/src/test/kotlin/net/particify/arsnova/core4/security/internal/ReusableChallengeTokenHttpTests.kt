@@ -161,7 +161,7 @@ class ReusableChallengeTokenHttpTests {
 
   @Test
   fun shouldNotAuthenticateWebSocketSession() {
-    val closed = CompletableFuture<Int>()
+    val closed = CompletableFuture<Pair<Int, String>>()
     val webSocket =
         client
             .newWebSocketBuilder()
@@ -174,7 +174,8 @@ class ReusableChallengeTokenHttpTests {
             "type" to "connection_init",
             "payload" to mapOf(HttpHeaders.AUTHORIZATION to "Bearer $token"))
     webSocket.sendText(jsonMapper.writeValueAsString(init), true).get()
-    Assertions.assertEquals(UNAUTHORIZED_CLOSE_CODE, closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    val (code, reason) = closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    Assertions.assertEquals(UNAUTHORIZED_CLOSE_CODE, code, "Closed with $code: '$reason'")
   }
 
   @Test
@@ -341,14 +342,19 @@ class ReusableChallengeTokenHttpTests {
   private fun send(request: HttpRequest): HttpResponse<String> =
       client.send(request, HttpResponse.BodyHandlers.ofString())
 
-  private class ClosingListener(private val closed: CompletableFuture<Int>) : WebSocket.Listener {
+  private class ClosingListener(private val closed: CompletableFuture<Pair<Int, String>>) :
+      WebSocket.Listener {
     override fun onClose(
         webSocket: WebSocket,
         statusCode: Int,
         reason: String
     ): CompletionStage<*>? {
-      closed.complete(statusCode)
+      closed.complete(statusCode to reason)
       return null
+    }
+
+    override fun onError(webSocket: WebSocket, error: Throwable) {
+      closed.completeExceptionally(error)
     }
   }
 
