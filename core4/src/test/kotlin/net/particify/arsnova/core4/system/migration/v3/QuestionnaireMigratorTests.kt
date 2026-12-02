@@ -499,7 +499,7 @@ class QuestionnaireMigratorTests : MigrationIntegrationTests() {
       jdbcClient
           .sql(
               "SELECT r.round_no, a.created_by, a.format_data->>'selectedChoiceIndexes' AS selection, " +
-                  "uuid_extract_timestamp(a.id) AS created_at FROM questionnaire.answer a " +
+                  "a.created_at FROM questionnaire.answer a " +
                   "JOIN questionnaire.round r ON r.id = a.round_id WHERE r.content_id = :id")
           .param("id", contentId)
           .query { rs, _ ->
