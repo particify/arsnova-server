@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManagerFactory
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.reflect.KClass
 import net.particify.arsnova.core4.room.Membership
 import net.particify.arsnova.core4.room.Room
 import net.particify.arsnova.core4.room.RoomRole
@@ -106,6 +107,9 @@ class StatementCounter(entityManagerFactory: EntityManagerFactory) : AutoCloseab
       statistics.queries
           .filter { it.contains(fragment) }
           .sumOf { statistics.getQueryStatistics(it).executionCount }
+
+  /** How often instances of [entity] were loaded from the database. */
+  fun loadsOf(entity: KClass<*>): Long = statistics.getEntityStatistics(entity.java.name).loadCount
 
   override fun close() {
     statistics.isStatisticsEnabled = false
