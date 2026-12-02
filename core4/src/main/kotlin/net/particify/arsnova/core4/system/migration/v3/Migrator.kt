@@ -30,6 +30,7 @@ import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
 
 const val JDBC_BATCH_SIZE = 50
 
@@ -192,7 +193,8 @@ class Migrator(
             .get()
             .uri("/by-room/${room.id}")
             .retrieve()
-            .body(typeReference<List<RoomAccess>>())!!
+            .body(typeReference<List<RoomAccess>>())
+            ?: throw RestClientException("Empty room access response for room ${room.id}")
     // Bug: v3 did not delete mapping when a user was deleted.
     // Retrieve user IDs so the creation of memberships can be skipped for non-existing users.
     val userIds = roomAccessList.mapNotNull { UuidHelper.stringToUuid(it.userId) }

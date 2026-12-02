@@ -12,7 +12,8 @@ data class MigrationProperties(
     val enabled: Boolean,
     val couchdb: Couchdb,
     val roomAccessUrl: URI,
-    val authenticationProviderMapping: Map<String, UUID> = mapOf()
+    val authenticationProviderMapping: Map<String, UUID> = mapOf(),
+    val skipInvalidDocuments: Boolean = false,
 ) {
   data class Couchdb(
       val url: URI,
