@@ -17,6 +17,7 @@ import net.particify.arsnova.core4.mail.config.MailProperties
 import net.particify.arsnova.core4.mail.exception.MailAddressTemporarilyBlockedException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException
 import org.springframework.mail.MailException
 import org.springframework.mail.MailPreparationException
 import org.springframework.mail.javamail.JavaMailSender
@@ -38,6 +39,33 @@ class MailServiceImpl(
   @Volatile var freshBlockedAddresses: MutableSet<String> = ConcurrentHashMap.newKeySet()
   @Volatile var staleBlockedAddresses: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+  override val configured = mailProperties.host != null && mailProperties.senderAddress != null
+
+  init {
+    if (mailProperties.implicitTls != null) {
+      throw InvalidConfigurationPropertyValueException(
+          "mail.implicit-tls",
+          mailProperties.implicitTls,
+          "Replaced by mail.tls: implicit, the default on port 465.")
+    }
+  }
+
+  // Half a mail configuration would only fail once the first mail is due, so it fails the start.
+  init {
+    if (mailProperties.senderAddress == null && mailProperties.host != null) {
+      throw InvalidConfigurationPropertyValueException(
+          "mail.host",
+          mailProperties.host,
+          "Requires mail.sender-address. Set both to send mail, or neither.")
+    }
+    if (mailProperties.host == null && mailProperties.senderAddress != null) {
+      throw InvalidConfigurationPropertyValueException(
+          "mail.sender-address",
+          mailProperties.senderAddress,
+          "Requires mail.host. Set both to send mail, or neither.")
+    }
+  }
+
   override fun sendMail(address: String, template: String, data: Map<String, Any>, locale: Locale) {
     val recipient = parseRecipient(address)
     if (!tryBlockAddress(recipient.address.lowercase())) {
@@ -47,7 +75,7 @@ class MailServiceImpl(
     val helper = MimeMessageHelper(msg, true, "UTF-8")
     try {
       msg.setHeader("Auto-Submitted", "auto-generated")
-      helper.setFrom(mailProperties.senderAddress, mailProperties.senderName)
+      setSender(helper)
       helper.setTo(recipient)
       helper.setSubject(processTemplate("${template}_subject", data, TemplateMode.TEXT, locale))
       helper.setText(
@@ -67,6 +95,17 @@ class MailServiceImpl(
           "Mail \"{}\" could not be sent because of the use of an unsupported encoding.",
           template,
           e)
+    }
+  }
+
+  /** Mail is only sent for local accounts, and those fail the start without it. */
+  private fun setSender(helper: MimeMessageHelper) {
+    val senderAddress = checkNotNull(mailProperties.senderAddress) { "Mail is not configured" }
+    val senderName = mailProperties.senderName
+    if (senderName == null) {
+      helper.setFrom(senderAddress)
+    } else {
+      helper.setFrom(senderAddress, senderName)
     }
   }
 

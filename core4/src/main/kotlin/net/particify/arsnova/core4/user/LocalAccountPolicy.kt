@@ -30,7 +30,7 @@ class LocalAccountPolicy(properties: LocalAccountProperties) {
   /** Domains as configured, for an error message which names the restriction. */
   val allowedMailAddressDomains = properties.allowedMailAddressDomains
 
-  /** Administrative account creation is never gated, so an administrator passes either way. */
+  /** Self-registration never gates administrative account creation, so an administrator passes. */
   fun mayCreateAccount(actor: User): Boolean = selfRegistrationEnabled || isAdministrator(actor)
 
   /**

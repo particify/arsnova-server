@@ -15,14 +15,14 @@ import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver
 import org.thymeleaf.templatemode.TemplateMode
 
+private const val SMTPS_PORT = 465
+
 @Configuration
 class MailConfiguration {
   @Bean
   fun mailSender(mailProperties: MailProperties): JavaMailSenderImpl {
     val mailSender = JavaMailSenderImpl()
-    if (mailProperties.implicitTls) {
-      mailSender.javaMailProperties.setProperty("mail.transport.protocol", "smtps")
-    }
+    applyTls(mailSender, mailProperties)
     mailSender.host = mailProperties.host
     if (mailProperties.port > 0) {
       mailSender.port = mailProperties.port
@@ -34,6 +34,24 @@ class MailConfiguration {
       mailSender.javaMailProperties.setProperty("mail.smtps.auth", "true")
     }
     return mailSender
+  }
+
+  private fun applyTls(mailSender: JavaMailSenderImpl, mailProperties: MailProperties) {
+    val tls =
+        mailProperties.tls
+            ?: if (mailProperties.port == SMTPS_PORT) MailProperties.Tls.IMPLICIT
+            else MailProperties.Tls.STARTTLS
+    when (tls) {
+      MailProperties.Tls.IMPLICIT ->
+          mailSender.javaMailProperties.setProperty("mail.transport.protocol", "smtps")
+      // Required rather than only enabled, so a server without STARTTLS fails the send instead of
+      // receiving the mail in clear text.
+      MailProperties.Tls.STARTTLS -> {
+        mailSender.javaMailProperties.setProperty("mail.smtp.starttls.enable", "true")
+        mailSender.javaMailProperties.setProperty("mail.smtp.starttls.required", "true")
+      }
+      MailProperties.Tls.NONE -> {}
+    }
   }
 
   fun textTemplateResolver(applicationContext: ApplicationContext): SpringResourceTemplateResolver {

@@ -109,8 +109,8 @@ case $COMMAND in
     mkdir -p "$CORE_CONFIG_DIR" "$CORE4_CONFIG_DIR"
     if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
       echo "WARNING: $CORE4_CONFIG_DIR/application.yaml does not exist."
-      echo "         core4 requires mail.sender-address, mail.sender-name and service.root-url,"
-      echo "         none of which an environment variable provides."
+      echo "         core4 requires service.root-url, and mail.host and mail.sender-address while"
+      echo "         local accounts are enabled, none of which an environment variable provides."
       echo "         See docs/admin/upgrading-to-v4.adoc."
     fi
     # LEGACY_POSTGRESQL_TAG is the only variable an image reference needs which no shipped env file
