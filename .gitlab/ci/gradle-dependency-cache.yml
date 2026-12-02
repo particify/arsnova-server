@@ -23,26 +23,24 @@ dependency_cache:
   needs:
     - prepare_dependency_cache
   image:
-    name: gcr.io/kaniko-project/executor:debug@sha256:2562c4fe551399514277ffff7dcca9a3b1628c4ea38cb017d7286dc6ea52f4cd
-    entrypoint: ['']
+    name: quay.io/podman/stable:v5.8.9-immutable@sha256:0ccbc4e7f79f9c33e7fc959be59f714abbc0f4c9cffbe14f5bceff537a014738
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
-    DOCKER_IMAGE: $DEPENDENCY_CACHE_IMAGE
-    DOCKER_TAG: $OPENJDK_IMAGE_TAG
-    KANIKO_CONTEXT: $CI_PROJECT_DIR
-    KANIKO_DOCKERFILE: $CI_PROJECT_DIR/.docker/images/dependency-cache-gradle/Dockerfile
-    YARN_GLOBAL_FOLDER: .yarn-global
+    CONTAINER_IMAGE: $DEPENDENCY_CACHE_IMAGE
+    CONTAINER_TAG: $OPENJDK_IMAGE_TAG
+    CONTAINER_CONTEXT: $CI_PROJECT_DIR
+    CONTAINERFILE: $CI_PROJECT_DIR/.docker/images/dependency-cache-gradle/Dockerfile
   allow_failure: true
   interruptible: false
   before_script:
     - date
   script:
-    - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    - /kaniko/executor
-      --context "$KANIKO_CONTEXT"
-      --dockerfile "$KANIKO_DOCKERFILE"
-      --destination "$DOCKER_IMAGE:$DOCKER_TAG"
-      --build-arg "BASE_TAG=`echo $DOCKER_TAG`"
+    - podman login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - podman build
+      --tag "$CONTAINER_IMAGE:$CONTAINER_TAG"
+      --file "$CONTAINERFILE"
+      --build-arg "BASE_TAG=`echo $CONTAINER_TAG`"
       --build-arg "GRADLE_DEPENDENCY_DIR=`echo $GRADLE_USER_HOME_DIR/$GRADLE_DEPENDENCY_DIR`"
+      "$CONTAINER_CONTEXT"
+    - podman push "$CONTAINER_IMAGE:$CONTAINER_TAG"
