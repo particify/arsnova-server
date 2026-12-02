@@ -24,6 +24,15 @@ data class RawLeaderboardEntry(
     val solutionPublished: Boolean = false
 )
 
+/**
+ * A questionnaire's ranking as it is computed once for all readers, with whether participants may
+ * read it; moderators always may.
+ */
+data class QuestionnaireRanking(
+    val entries: List<RawLeaderboardEntry>,
+    val readableByParticipants: Boolean
+)
+
 /** A [RawLeaderboardEntry] with a single reader's locale applied to its alias. */
 data class LeaderboardEntry(
     val userAlias: RoomUserAlias?,

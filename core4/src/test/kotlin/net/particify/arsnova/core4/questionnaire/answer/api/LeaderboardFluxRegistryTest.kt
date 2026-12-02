@@ -6,10 +6,12 @@ package net.particify.arsnova.core4.questionnaire.answer.api
 import java.time.Duration
 import java.util.UUID
 import net.particify.arsnova.core4.questionnaire.answer.LeaderboardServiceImpl
+import net.particify.arsnova.core4.questionnaire.answer.QuestionnaireRanking
 import net.particify.arsnova.core4.questionnaire.answer.RawLeaderboardEntry
 import net.particify.arsnova.core4.questionnaire.exception.ContentNotFoundException
 import net.particify.arsnova.core4.questionnaire.questionnaire.api.QuestionnaireEventPublisher
 import net.particify.arsnova.core4.questionnaire.round.api.AnswerChangedEvent
+import net.particify.arsnova.core4.questionnaire.round.api.QuestionnaireSubscriptionProperties
 import net.particify.arsnova.core4.questionnaire.round.api.RoundStatsEventPublisher
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
@@ -22,8 +24,7 @@ private val QUESTIONNAIRE_ID = UUID.randomUUID()
 private val OTHER_QUESTIONNAIRE_ID = UUID.randomUUID()
 private val USER_ID = UUID.randomUUID()
 
-// Must match LEADERBOARD_UPDATE_SAMPLE_INTERVAL of the registry under test.
-private val SAMPLE_INTERVAL = Duration.ofSeconds(3)
+private val SAMPLE_INTERVAL = QuestionnaireSubscriptionProperties().sampleInterval
 private val VERIFY_TIMEOUT = Duration.ofSeconds(10)
 
 class LeaderboardFluxRegistryTest {
@@ -31,14 +32,20 @@ class LeaderboardFluxRegistryTest {
   private val questionnaireEventPublisher = QuestionnaireEventPublisher()
   private val leaderboardService = Mockito.mock(LeaderboardServiceImpl::class.java)
   private val registry =
-      LeaderboardFluxRegistry(eventPublisher, questionnaireEventPublisher, leaderboardService)
-  private val ranking = listOf(RawLeaderboardEntry(USER_ID, null, 500, 1, null))
-  private val updated = listOf(ranking.single().copy(score = 1000))
+      LeaderboardFluxRegistry(
+          eventPublisher,
+          questionnaireEventPublisher,
+          leaderboardService,
+          QuestionnaireSubscriptionProperties())
+  private val ranking = ranking(500)
+  private val updated = ranking(1000)
 
   init {
-    Mockito.`when`(leaderboardService.findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null))
-        .thenReturn(ranking)
+    Mockito.`when`(leaderboardService.findRanking(QUESTIONNAIRE_ID, null)).thenReturn(ranking)
   }
+
+  private fun ranking(score: Int) =
+      QuestionnaireRanking(listOf(RawLeaderboardEntry(USER_ID, null, score, 1, null)), true)
 
   private fun publishAnswerChanged(questionnaireId: UUID) {
     eventPublisher.publishAnswerChanged(
@@ -59,7 +66,7 @@ class LeaderboardFluxRegistryTest {
 
   @Test
   fun shouldShareOneComputationAmongSubscribers() {
-    val second = mutableListOf<List<RawLeaderboardEntry>>()
+    val second = mutableListOf<QuestionnaireRanking>()
     var secondSubscription: Disposable? = null
     StepVerifier.withVirtualTime { registry.leaderboardFlux(QUESTIONNAIRE_ID, null) }
         .expectSubscription()
@@ -76,13 +83,12 @@ class LeaderboardFluxRegistryTest {
         .verify(VERIFY_TIMEOUT)
 
     Assertions.assertEquals(listOf(ranking, ranking), second)
-    Mockito.verify(leaderboardService, Mockito.times(2))
-        .findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null)
+    Mockito.verify(leaderboardService, Mockito.times(2)).findRanking(QUESTIONNAIRE_ID, null)
   }
 
   @Test
   fun shouldHandALateSubscriberTheLastRankingWithoutRecomputing() {
-    val late = mutableListOf<List<RawLeaderboardEntry>>()
+    val late = mutableListOf<QuestionnaireRanking>()
     StepVerifier.withVirtualTime { registry.leaderboardFlux(QUESTIONNAIRE_ID, null) }
         .expectSubscription()
         .expectNext(ranking)
@@ -93,8 +99,7 @@ class LeaderboardFluxRegistryTest {
         .verify(VERIFY_TIMEOUT)
 
     Assertions.assertEquals(listOf(ranking), late)
-    Mockito.verify(leaderboardService, Mockito.times(1))
-        .findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null)
+    Mockito.verify(leaderboardService, Mockito.times(1)).findRanking(QUESTIONNAIRE_ID, null)
   }
 
   /**
@@ -103,13 +108,13 @@ class LeaderboardFluxRegistryTest {
    */
   @Test
   fun shouldRecomputeWhenTheSolutionIsPublished() {
-    val published = listOf(ranking.single().copy(solutionPublished = true))
+    val published =
+        QuestionnaireRanking(ranking.entries.map { it.copy(solutionPublished = true) }, true)
     StepVerifier.withVirtualTime { registry.leaderboardFlux(QUESTIONNAIRE_ID, null) }
         .expectSubscription()
         .expectNext(ranking)
         .then {
-          Mockito.`when`(
-                  leaderboardService.findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null))
+          Mockito.`when`(leaderboardService.findRanking(QUESTIONNAIRE_ID, null))
               .thenReturn(published)
           questionnaireEventPublisher.publishQuestionnaireUpdated(QUESTIONNAIRE_ID)
         }
@@ -129,8 +134,7 @@ class LeaderboardFluxRegistryTest {
         .thenCancel()
         .verify(VERIFY_TIMEOUT)
 
-    Mockito.verify(leaderboardService, Mockito.times(1))
-        .findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null)
+    Mockito.verify(leaderboardService, Mockito.times(1)).findRanking(QUESTIONNAIRE_ID, null)
   }
 
   @Test
@@ -143,14 +147,13 @@ class LeaderboardFluxRegistryTest {
         .thenCancel()
         .verify(VERIFY_TIMEOUT)
 
-    Mockito.verify(leaderboardService, Mockito.times(1))
-        .findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null)
+    Mockito.verify(leaderboardService, Mockito.times(1)).findRanking(QUESTIONNAIRE_ID, null)
   }
 
   /** A failure ending the shared stream would end it for every subscriber of the leaderboard. */
   @Test
   fun shouldSkipAFailedComputationAndKeepServingEverySubscriber() {
-    val second = mutableListOf<List<RawLeaderboardEntry>>()
+    val second = mutableListOf<QuestionnaireRanking>()
     var secondSubscription: Disposable? = null
     StepVerifier.withVirtualTime { registry.leaderboardFlux(QUESTIONNAIRE_ID, null) }
         .expectSubscription()
@@ -158,8 +161,7 @@ class LeaderboardFluxRegistryTest {
         .then {
           secondSubscription =
               registry.leaderboardFlux(QUESTIONNAIRE_ID, null).subscribe { second.add(it) }
-          Mockito.`when`(
-                  leaderboardService.findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, null))
+          Mockito.`when`(leaderboardService.findRanking(QUESTIONNAIRE_ID, null))
               .thenThrow(TransientDataAccessResourceException("Connection lost"))
               .thenReturn(updated)
           publishAnswerChanged(QUESTIONNAIRE_ID)
@@ -179,7 +181,7 @@ class LeaderboardFluxRegistryTest {
   @Test
   fun shouldKeepTheStreamAliveWhenTheContentIsDeletedMeanwhile() {
     val contentId = UUID.randomUUID()
-    Mockito.`when`(leaderboardService.findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, contentId))
+    Mockito.`when`(leaderboardService.findRanking(QUESTIONNAIRE_ID, contentId))
         .thenReturn(ranking)
         .thenThrow(ContentNotFoundException(contentId))
     StepVerifier.withVirtualTime { registry.leaderboardFlux(QUESTIONNAIRE_ID, contentId) }

@@ -12,8 +12,10 @@ import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.exception.ContentNotFoundException
 import net.particify.arsnova.core4.questionnaire.exception.QuestionnaireNotFoundException
 import net.particify.arsnova.core4.questionnaire.questionnaire.Questionnaire
+import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePermissionEvaluator
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireRepository
 import net.particify.arsnova.core4.questionnaire.round.Round
+import net.particify.arsnova.core4.questionnaire.template.TemplatePermissionEvaluator
 import net.particify.arsnova.core4.room.RoomUserAlias
 import net.particify.arsnova.core4.room.RoomUserAliasProjection
 import net.particify.arsnova.core4.room.RoomUserAliasService
@@ -44,7 +46,9 @@ class LeaderboardServiceImplTest {
           contentRepository,
           questionnaireRepository,
           roomUserAliasService,
-          permissionEvaluator)
+          permissionEvaluator,
+          QuestionnairePermissionEvaluator(
+              questionnaireRepository, Mockito.mock(TemplatePermissionEvaluator::class.java)))
 
   @AfterEach
   fun clearAuthentication() {
@@ -256,5 +260,18 @@ class LeaderboardServiceImplTest {
       service.findLeaderboardByQuestionnaireId(QUESTIONNAIRE_ID, CONTENT_ID)
     }
     Mockito.verify(answerRepository, Mockito.never()).findLeaderboardProjectionsByRoundId(ROUND_ID)
+  }
+
+  /** Mirrors the `readLeaderboard` permission of participants, read along with the ranking. */
+  @Test
+  fun shouldTellWhetherParticipantsMayReadTheRanking() {
+    givenQuestionnaire(listOf())
+    val readable =
+        listOf(false to null, true to false, false to true, true to true).map {
+          questionnaire.published = it.first
+          questionnaire.leaderboardEnabled = it.second
+          service.findRanking(QUESTIONNAIRE_ID, null).readableByParticipants
+        }
+    Assertions.assertEquals(listOf(false, false, false, true), readable)
   }
 }

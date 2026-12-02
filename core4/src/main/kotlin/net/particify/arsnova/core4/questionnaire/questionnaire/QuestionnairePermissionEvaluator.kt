@@ -45,8 +45,7 @@ class QuestionnairePermissionEvaluator(
           // Participants only see the leaderboard of a published questionnaire which enables it,
           // while moderators see it throughout, as they do the statistics.
           "readLeaderboard" ->
-              if (questionnaire.published && questionnaire.leaderboardEnabled == true) "read"
-              else "moderate"
+              if (isLeaderboardReadableByParticipants(questionnaire)) "read" else "moderate"
           "delete" -> "write"
           else -> return DomainPermissionEvaluation(false)
         }
@@ -82,6 +81,10 @@ class QuestionnairePermissionEvaluator(
    */
   fun isReadableByParticipants(questionnaire: Questionnaire): Boolean =
       questionnaire.isRoomless() || questionnaire.published
+
+  /** Whether participants may read the leaderboard of [questionnaire], from the entity alone. */
+  fun isLeaderboardReadableByParticipants(questionnaire: Questionnaire): Boolean =
+      questionnaire.published && questionnaire.leaderboardEnabled == true
 
   override fun findOneByKey(key: Any): Questionnaire {
     check(key is UUID) { "Excepted key to be of type UUID." }
