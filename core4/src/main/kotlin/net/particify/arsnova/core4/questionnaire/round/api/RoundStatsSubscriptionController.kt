@@ -11,6 +11,7 @@ import net.particify.arsnova.core4.questionnaire.content.ContentPermissionEvalua
 import net.particify.arsnova.core4.questionnaire.content.SolutionVisibility
 import net.particify.arsnova.core4.questionnaire.exception.RoundNotFoundException
 import net.particify.arsnova.core4.questionnaire.questionnaire.api.QuestionnaireEventPublisher
+import net.particify.arsnova.core4.questionnaire.questionnaire.api.isSubscriberModerating
 import net.particify.arsnova.core4.questionnaire.round.BinaryContentRoundStats
 import net.particify.arsnova.core4.questionnaire.round.ChoiceContentRoundStats
 import net.particify.arsnova.core4.questionnaire.round.NumericContentRoundStats
@@ -137,8 +138,7 @@ class RoundStatsSubscriptionController(
    * while subscribed, so every emission is checked against the content it carries, which takes no
    * database read. The shared stats include the solution, which [withoutSolution] leaves out for a
    * subscriber who may not see it yet. Whether the subscriber moderates the questionnaire, and so
-   * sees both regardless, is decided once here, since the emissions run without the security
-   * context: a membership revoked while subscribed only takes effect on the next subscription.
+   * sees both regardless, is decided once here, see [isSubscriberModerating].
    */
   private inline fun <reified T : Any> statsFlux(
       roundId: UUID,
@@ -162,13 +162,12 @@ class RoundStatsSubscriptionController(
 
   /** For everyone but moderators, as in [SolutionVisibility.maySeeSolution]. */
   private fun isSolutionPublished(content: Content): Boolean =
-      content.questionnaire?.correctOptionsPublished == true
+      contentPermissionEvaluator.isSolutionPublishedToParticipants(content)
 
-  /** Owners and editors moderate as well. */
   private fun isModerator(content: Content): Boolean {
     val authentication = SecurityContextHolder.getContext().authentication ?: return false
     val questionnaire = content.questionnaire ?: return false
-    return permissionEvaluator.hasPermission(authentication, questionnaire, "moderate")
+    return permissionEvaluator.isSubscriberModerating(authentication, questionnaire)
   }
 
   private fun findContent(roundId: UUID): Content =

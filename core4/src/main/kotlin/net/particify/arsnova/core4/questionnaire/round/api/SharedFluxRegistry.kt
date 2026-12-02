@@ -4,9 +4,7 @@
 package net.particify.arsnova.core4.questionnaire.round.api
 
 import java.time.Duration
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import org.slf4j.LoggerFactory
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
@@ -38,7 +36,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
 ) {
   private val logger = LoggerFactory.getLogger(javaClass)
 
-  private val sharedFluxes = ConcurrentHashMap<K, SharedFlux<V>>()
+  private val sharedFluxes = RefCountedRegistry<K, SharedFlux<V>>()
 
   /** A value along with its position in the order of computations of its key. */
   private class Computed<V>(val sequence: Long, val value: V)
@@ -56,7 +54,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
    * subscriber of a key, so it must not depend on the subscriber. A null result emits nothing.
    */
   fun flux(key: K, compute: () -> V?): Flux<V> {
-    val shared = sharedFluxes.computeIfAbsent(key) { createSharedFlux(it, compute) }
+    val shared = sharedFluxes.computeIfAbsent(key) { createSharedFlux(key, compute, it) }
     if (replayToJoiners) return shared.flux.map { it.value }
     return Flux.defer {
       val joinedAfter = shared.lastSequence.get()
@@ -68,18 +66,16 @@ class SharedFluxRegistry<K : Any, V : Any>(
   }
 
   /**
-   * The pipeline unregisters itself once its last subscriber has left, by identity, so that a
-   * replacement created for the same key in the meantime survives. The triggers are subscribed to
-   * before the initial computation, so no change falls between the two.
+   * The pipeline unregisters itself once its last subscriber has left, see [RefCountedRegistry].
+   * The triggers are subscribed to before the initial computation, so no change falls between the
+   * two.
    *
    * A failed initial computation reaches the subscribers, but the pipeline is unregistered before,
    * so the next subscriber starts over instead of being handed the failed one. A failed
    * recomputation, e.g. a transient database error, is skipped: ending the stream would end it for
    * every subscriber.
    */
-  private fun createSharedFlux(key: K, compute: () -> V?): SharedFlux<V> {
-    val registered = AtomicReference<SharedFlux<V>>()
-    val unregister = { sharedFluxes.remove(key, registered.get()) }
+  private fun createSharedFlux(key: K, compute: () -> V?, unregister: () -> Unit): SharedFlux<V> {
     val lastSequence = AtomicLong()
     val joins = Sinks.many().multicast().directBestEffort<Unit>()
     val sampledChanges: Flux<Boolean> =
@@ -101,9 +97,7 @@ class SharedFluxRegistry<K : Any, V : Any>(
             .doFinally { unregister() }
             .replay(1)
             .refCount()
-    val shared = SharedFlux(flux, lastSequence, joins)
-    registered.set(shared)
-    return shared
+    return SharedFlux(flux, lastSequence, joins)
   }
 
   private fun skipFailed(key: K, error: Throwable): Mono<V> {

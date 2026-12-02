@@ -55,4 +55,17 @@ class ContentQueryControllerCountsTest {
             controller.abstentionCount(content),
             controller.correctAnswerCount(content)))
   }
+
+  /** A content computed for every subscriber carries its statistics, cut to the reader already. */
+  @Test
+  fun shouldTakeTheCountsFromStatisticsWithoutReading() {
+    val statistics = ContentStatistics(5, null, null, true)
+    Assertions.assertEquals(
+        listOf(5, null, null),
+        listOf(
+            controller.answerCount(content, statistics),
+            controller.abstentionCount(content, statistics),
+            controller.correctAnswerCount(content, statistics)))
+    Mockito.verifyNoInteractions(answerRepository)
+  }
 }

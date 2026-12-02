@@ -5,28 +5,28 @@ package net.particify.arsnova.core4.questionnaire.content.api
 
 import java.util.UUID
 import net.particify.arsnova.core4.questionnaire.answer.AnswerRepository
-import net.particify.arsnova.core4.questionnaire.content.Content
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.springframework.graphql.execution.DefaultBatchLoaderRegistry
 
 class ContentAnswersFieldControllerTest {
   private val answerRepository = Mockito.mock(AnswerRepository::class.java)
-  private val controller = ContentAnswersFieldController(answerRepository)
+  private val controller =
+      ContentAnswersFieldController(answerRepository, DefaultBatchLoaderRegistry())
 
   @Test
   fun shouldResolveAListOfContentsWithOneQuery() {
-    val answered = Content(id = UUID.randomUUID())
-    val unanswered = Content(id = UUID.randomUUID())
-    val alsoAnswered = Content(id = UUID.randomUUID())
-    val ids = listOf(answered.id!!, unanswered.id!!, alsoAnswered.id!!)
+    val answered = UUID.randomUUID()
+    val unanswered = UUID.randomUUID()
+    val alsoAnswered = UUID.randomUUID()
+    val ids = listOf(answered, unanswered, alsoAnswered)
     Mockito.`when`(answerRepository.findContentIdsWithAnswers(ids))
-        .thenReturn(setOf(answered.id!!, alsoAnswered.id!!))
+        .thenReturn(setOf(answered, alsoAnswered))
 
-    val result = controller.hasAnswers(listOf(answered, unanswered, alsoAnswered))
+    val result = controller.findHasAnswers(ids)
 
-    Assertions.assertEquals(
-        listOf(true, false, true), listOf(answered, unanswered, alsoAnswered).map { result[it] })
+    Assertions.assertEquals(listOf(true, false, true), ids.map { result[it] })
     Mockito.verify(answerRepository, Mockito.times(1)).findContentIdsWithAnswers(ids)
     Mockito.verifyNoMoreInteractions(answerRepository)
   }

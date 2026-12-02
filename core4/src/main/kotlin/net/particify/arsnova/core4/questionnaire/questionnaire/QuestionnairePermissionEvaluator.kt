@@ -40,13 +40,12 @@ class QuestionnairePermissionEvaluator(
         when (permission) {
           "write" -> "write"
           // Moderators may open what they can list, unpublished questionnaires included.
-          "read" -> if (questionnaire.published) "read" else "moderate"
+          "read" -> if (isReadableByParticipants(questionnaire)) "read" else "moderate"
           "moderate" -> "moderate"
           // Participants only see the leaderboard of a published questionnaire which enables it,
           // while moderators see it throughout, as they do the statistics.
           "readLeaderboard" ->
-              if (questionnaire.published && questionnaire.leaderboardEnabled == true) "read"
-              else "moderate"
+              if (isLeaderboardReadableByParticipants(questionnaire)) "read" else "moderate"
           "delete" -> "write"
           else -> return DomainPermissionEvaluation(false)
         }
@@ -74,6 +73,18 @@ class QuestionnairePermissionEvaluator(
     val template = templatePermissionEvaluator.findOneByKey(questionnaire.id!!)
     return templatePermissionEvaluator.hasPermission(userId, template, templatePermission)
   }
+
+  /**
+   * Whether participants may read [questionnaire], decided from the entity alone, for subscribers
+   * who re-check a questionnaire they have been handed rather than reading it again. A template is
+   * readable by its readers whether published or not.
+   */
+  fun isReadableByParticipants(questionnaire: Questionnaire): Boolean =
+      questionnaire.isRoomless() || questionnaire.published
+
+  /** Whether participants may read the leaderboard of [questionnaire], from the entity alone. */
+  fun isLeaderboardReadableByParticipants(questionnaire: Questionnaire): Boolean =
+      questionnaire.published && questionnaire.leaderboardEnabled == true
 
   override fun findOneByKey(key: Any): Questionnaire {
     check(key is UUID) { "Excepted key to be of type UUID." }

@@ -11,6 +11,7 @@ import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.SolutionVisibility
 import net.particify.arsnova.core4.questionnaire.exception.ContentNotFoundException
 import net.particify.arsnova.core4.questionnaire.exception.QuestionnaireNotFoundException
+import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePermissionEvaluator
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireRepository
 import net.particify.arsnova.core4.room.RoomUserAliasService
 import org.springframework.data.repository.findByIdOrNull
@@ -23,7 +24,8 @@ class LeaderboardServiceImpl(
     private val contentRepository: ContentRepository,
     private val questionnaireRepository: QuestionnaireRepository,
     private val roomUserAliasService: RoomUserAliasService,
-    private val permissionEvaluator: PermissionEvaluator
+    private val permissionEvaluator: PermissionEvaluator,
+    private val questionnairePermissionEvaluator: QuestionnairePermissionEvaluator
 ) {
   companion object {
     const val DEFAULT_ENTRY_LIMIT = 100
@@ -50,31 +52,44 @@ class LeaderboardServiceImpl(
     }
   }
 
-  /**
-   * Builds the questionnaire's ranking, ordered by score. Passing a [contentId] adds each user's
-   * result for that content, which is what the view shown after answering needs. The result is
-   * neither localized nor cut to size; both are per-reader and are applied by [toPage].
-   */
+  /** The entries of [findRanking], for a reader whose permission has been checked already. */
   @Transactional
   fun findLeaderboardByQuestionnaireId(
       questionnaireId: UUID,
       contentId: UUID?
-  ): List<RawLeaderboardEntry> {
+  ): List<RawLeaderboardEntry> = findRanking(questionnaireId, contentId).entries
+
+  /**
+   * Builds the questionnaire's ranking, ordered by score. Passing a [contentId] adds each user's
+   * result for that content, which is what the view shown after answering needs. The result is
+   * neither localized nor cut to size; both are per-reader and are applied by [toPage].
+   *
+   * Whether participants may read the ranking is decided as for the `readLeaderboard` permission,
+   * from the questionnaire read in the same transaction, so that a subscription can decide whether
+   * to hand a ranking on without a read of its own.
+   */
+  @Transactional
+  fun findRanking(questionnaireId: UUID, contentId: UUID?): QuestionnaireRanking {
     contentId?.let { requireContentOfQuestionnaire(questionnaireId, it) }
     val questionnaire =
         questionnaireRepository.findByIdOrNull(questionnaireId)
             ?: throw QuestionnaireNotFoundException(questionnaireId)
     val aliases = roomUserAliasService.findAliasMappingsByRoomId(questionnaire.requireRoomId())
     val currentResults = if (contentId != null) findCurrentResults(contentId) else emptyMap()
-    return rankByScore(findScores(questionnaireId)).map {
-      RawLeaderboardEntry(
-          userId = it.userId,
-          alias = aliases[it.userId],
-          score = it.score,
-          position = it.position,
-          currentResult = currentResults[it.userId],
-          solutionPublished = questionnaire.correctOptionsPublished == true)
-    }
+    val entries =
+        rankByScore(findScores(questionnaireId)).map {
+          RawLeaderboardEntry(
+              userId = it.userId,
+              alias = aliases[it.userId],
+              score = it.score,
+              position = it.position,
+              currentResult = currentResults[it.userId],
+              solutionPublished = questionnaire.correctOptionsPublished == true)
+        }
+    return QuestionnaireRanking(
+        entries = entries,
+        readableByParticipants =
+            questionnairePermissionEvaluator.isLeaderboardReadableByParticipants(questionnaire))
   }
 
   /**

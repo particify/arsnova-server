@@ -21,6 +21,7 @@ import org.springframework.data.domain.ScrollPosition
 import org.springframework.data.domain.Window
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.graphql.data.method.annotation.Argument
+import org.springframework.graphql.data.method.annotation.LocalContextValue
 import org.springframework.graphql.data.method.annotation.QueryMapping
 import org.springframework.graphql.data.method.annotation.SchemaMapping
 import org.springframework.security.access.prepost.PreAuthorize
@@ -78,21 +79,39 @@ class ContentQueryController(
   private fun answerOptions(labels: List<String>): List<AnswerOption> =
       labels.map { AnswerOption(label = it, labelRendered = textRenderingService.renderText(it)) }
 
-  /** The counts are null for a reader who may not see them yet, not zero. */
+  /**
+   * The counts are null for a reader who may not see them yet, not zero. Statistics in the local
+   * context have been read and cut to the reader already, see [ContentSnapshot].
+   */
   @SchemaMapping(typeName = "Content")
-  fun answerCount(content: Content): Int? {
+  fun answerCount(
+      content: Content,
+      @LocalContextValue(name = ContentStatistics.LOCAL_CONTEXT_KEY, required = false)
+      statistics: ContentStatistics? = null
+  ): Int? {
+    if (statistics != null) return statistics.answerCount
     if (!solutionVisibility.maySeeStatistics(content)) return null
     return content.activeRound?.id?.let { answerRepository.countByRoundIdAndHiddenFalse(it) } ?: 0
   }
 
   @SchemaMapping(typeName = "Content")
-  fun abstentionCount(content: Content): Int? {
+  fun abstentionCount(
+      content: Content,
+      @LocalContextValue(name = ContentStatistics.LOCAL_CONTEXT_KEY, required = false)
+      statistics: ContentStatistics? = null
+  ): Int? {
+    if (statistics != null) return statistics.abstentionCount
     if (!solutionVisibility.maySeeStatistics(content)) return null
     return countByResult(content, AnswerResultState.ABSTAINED)
   }
 
   @SchemaMapping(typeName = "Content")
-  fun correctAnswerCount(content: Content): Int? {
+  fun correctAnswerCount(
+      content: Content,
+      @LocalContextValue(name = ContentStatistics.LOCAL_CONTEXT_KEY, required = false)
+      statistics: ContentStatistics? = null
+  ): Int? {
+    if (statistics != null) return statistics.correctAnswerCount
     if (!solutionVisibility.maySeeSolution(content)) return null
     return countByResult(content, AnswerResultState.CORRECT)
   }

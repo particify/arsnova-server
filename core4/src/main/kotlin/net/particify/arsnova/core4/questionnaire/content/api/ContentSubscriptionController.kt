@@ -3,23 +3,23 @@
  */
 package net.particify.arsnova.core4.questionnaire.content.api
 
-import java.time.Duration
+import graphql.execution.DataFetcherResult
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentPermissionEvaluator
-import net.particify.arsnova.core4.questionnaire.content.ContentRepository
+import net.particify.arsnova.core4.questionnaire.questionnaire.api.isSubscriberModerating
 import net.particify.arsnova.core4.questionnaire.round.api.AnswerChangedEvent
+import net.particify.arsnova.core4.questionnaire.round.api.QuestionnaireSubscriptionProperties
 import net.particify.arsnova.core4.questionnaire.round.api.RoundStatsEventPublisher
 import net.particify.arsnova.core4.questionnaire.round.api.SharedFluxRegistry
 import org.slf4j.LoggerFactory
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.graphql.data.method.annotation.Argument
 import org.springframework.graphql.data.method.annotation.SchemaMapping
 import org.springframework.graphql.data.method.annotation.SubscriptionMapping
 import org.springframework.security.access.PermissionEvaluator
 import org.springframework.security.access.prepost.PreAuthorize
-import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Controller
 import reactor.core.publisher.Flux
 
@@ -28,22 +28,18 @@ import reactor.core.publisher.Flux
 @SchemaMapping(typeName = "Subscription")
 class ContentSubscriptionController(
     private val roundStatsEventPublisher: RoundStatsEventPublisher,
-    private val contentRepository: ContentRepository,
+    private val contentSnapshotReader: ContentSnapshotReader,
     private val contentPermissionEvaluator: ContentPermissionEvaluator,
-    private val permissionEvaluator: PermissionEvaluator
+    private val permissionEvaluator: PermissionEvaluator,
+    subscriptionProperties: QuestionnaireSubscriptionProperties
 ) {
-
-  companion object {
-    private val STATS_UPDATE_SAMPLE_INTERVAL: Duration = Duration.ofSeconds(3)
-  }
-
   private val logger = LoggerFactory.getLogger(javaClass)
 
   private data class ContentKey(val questionnaireId: UUID, val contentId: UUID)
 
   private val sharedContents =
-      SharedFluxRegistry<ContentKey, Content>(
-          STATS_UPDATE_SAMPLE_INTERVAL, replayToJoiners = false) { key ->
+      SharedFluxRegistry<ContentKey, ContentSnapshot>(
+          subscriptionProperties.sampleInterval, replayToJoiners = false) { key ->
             roundStatsEventPublisher.answerChangedFlux().filter { it.contentId == key.contentId }
           }
 
@@ -54,19 +50,28 @@ class ContentSubscriptionController(
    * subscriber joining it is not handed the content computed last: that predates the answer which
    * joined it, and might show a release withdrawn since, so it waits for the recomputation.
    *
+   * The computation reads the content's statistics along with it, and the emission hands them to
+   * the field resolvers cut to the subscriber, so that resolving the statistics reads nothing per
+   * subscriber. That holds for the fields the webclient selects; others, such as the format data,
+   * are still resolved per subscriber.
+   *
    * Any content of the questionnaire can be answered, but participants may only see the released
    * ones, and release can change while subscribed, so every emission is checked against the content
    * it carries, which takes no database read. Whether the subscriber moderates the questionnaire,
-   * and so sees every content, is decided once here, since the emissions run without the security
-   * context: a membership revoked while subscribed only takes effect on the next subscription.
+   * and so sees every content and its statistics, is decided once here, see
+   * [isSubscriberModerating]. A content moved to another questionnaire is no longer emitted, since
+   * that decision does not apply to it.
    *
    * A content whose computation failed to start is skipped rather than ending the subscription for
    * every other content, and the next answer to it joins it again.
    */
   @SubscriptionMapping
   @PreAuthorize("hasPermission(#questionnaireId, 'Questionnaire', 'read')")
-  fun questionnaireContentUpdated(@Argument questionnaireId: UUID): Flux<Content> {
-    val moderator = isModerator(questionnaireId)
+  fun questionnaireContentUpdated(
+      @Argument questionnaireId: UUID,
+      authentication: Authentication
+  ): Flux<DataFetcherResult<Content>> {
+    val moderator = permissionEvaluator.isSubscriberModerating(authentication, questionnaireId)
     return Flux.defer {
           val joined = ConcurrentHashMap.newKeySet<UUID>()
           roundStatsEventPublisher
@@ -77,7 +82,7 @@ class ContentSubscriptionController(
               .flatMap { contentId ->
                 sharedContents
                     .flux(ContentKey(questionnaireId, contentId)) {
-                      contentRepository.findByIdOrNull(contentId)
+                      contentSnapshotReader.read(contentId)
                     }
                     .onErrorResume {
                       logger.warn("Skipped content {} after a failed computation.", contentId, it)
@@ -86,13 +91,20 @@ class ContentSubscriptionController(
                     }
               }
         }
-        .filter { moderator || contentPermissionEvaluator.isVisibleToParticipants(it) }
+        .filter { it.content.questionnaire?.id == questionnaireId }
+        .filter { moderator || contentPermissionEvaluator.isVisibleToParticipants(it.content) }
+        .map { cutToSubscriber(it, moderator) }
   }
 
-  /** Owners and editors moderate as well. */
-  private fun isModerator(questionnaireId: UUID): Boolean {
-    val authentication = SecurityContextHolder.getContext().authentication ?: return false
-    return permissionEvaluator.hasPermission(
-        authentication, questionnaireId, "Questionnaire", "moderate")
-  }
+  private fun cutToSubscriber(
+      snapshot: ContentSnapshot,
+      moderator: Boolean
+  ): DataFetcherResult<Content> =
+      snapshot.forReader(
+          statisticsVisible =
+              moderator ||
+                  contentPermissionEvaluator.areStatisticsPublishedToParticipants(snapshot.content),
+          solutionVisible =
+              moderator ||
+                  contentPermissionEvaluator.isSolutionPublishedToParticipants(snapshot.content))
 }
