@@ -1,0 +1,98 @@
+[
+  {
+    "_id": "b0000000000000000000000000000011",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-01T10:00:00.000+00:00",
+    "updateTimestamp": "2025-01-02T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-01T10:00:00.000+00:00",
+    "authProvider": "ARSNOVA",
+    "loginId": "ada@example.org",
+    "account": {
+      "password": "$2a$10$abcdefghijklmnopqrstuuvwxyz0123456789ABCDEFGHIJKLMNOPQ"
+    },
+    "person": {
+      "mail": "ada@example.org",
+      "firstName": "Ada",
+      "lastName": "Lovelace"
+    },
+    "settings": {
+      "contentAnswersDirectlyBelowChart": true,
+      "contentVisualizationUnitPercent": true,
+      "showContentResultsDirectly": true,
+      "rotateWordcloudItems": false
+    },
+    "announcementReadTimestamp": "2025-05-01T10:00:00.000+00:00"
+  },
+  {
+    "_id": "b0000000000000000000000000000012",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-03T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-02T10:00:00.000+00:00",
+    "authProvider": "ARSNOVA_GUEST",
+    "loginId": "b0000000000000000000000000000012",
+    "person": {
+      "mail": "guest@example.org"
+    }
+  },
+  {
+    "_id": "b0000000000000000000000000000013",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-04T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-03T10:00:00.000+00:00",
+    "authProvider": "ANONYMIZED",
+    "loginId": "anonymized",
+    "person": {
+      "mail": "gone@example.org",
+      "firstName": "Gone"
+    }
+  },
+  {
+    "_id": "b0000000000000000000000000000014",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-05T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-04T10:00:00.000+00:00",
+    "authProvider": "UNKNOWN",
+    "loginId": "unknown"
+  },
+  {
+    "_id": "b0000000000000000000000000000015",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-06T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-05T10:00:00.000+00:00",
+    "authProvider": "SAML",
+    "loginId": "saml-user",
+    "person": {
+      "mail": "saml@example.org"
+    }
+  },
+  {
+    "_id": "b0000000000000000000000000000016",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-07T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-06T10:00:00.000+00:00",
+    "authProvider": "LDAP",
+    "loginId": "MixedCase",
+    "person": {
+      "mail": "ldap@example.org"
+    }
+  },
+  {
+    "_id": "b0000000000000000000000000000017",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-08T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-07T10:00:00.000+00:00",
+    "authProvider": "CAS",
+    "loginId": "cas-user",
+    "person": {
+      "mail": "ada@example.org"
+    }
+  },
+  {
+    "_id": "b0000000000000000000000000000018",
+    "type": "UserProfile",
+    "creationTimestamp": "2025-01-09T10:00:00.000+00:00",
+    "lastActivityTimestamp": "2025-06-08T10:00:00.000+00:00",
+    "authProvider": "ARSNOVA",
+    "loginId": "plain@example.org"
+  }
+]

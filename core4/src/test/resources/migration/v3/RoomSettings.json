@@ -1,0 +1,52 @@
+[
+  {
+    "_id": "30000000000000000000000000000011",
+    "type": "RoomSettings",
+    "roomId": "a0000000000000000000000000000011",
+    "commentThresholdEnabled": true,
+    "commentThreshold": -100,
+    "commentTags": [
+      "Tag A",
+      "  ",
+      " Spaced "
+    ],
+    "surveyEnabled": false,
+    "surveyType": "FEEDBACK",
+    "focusModeEnabled": false
+  },
+  {
+    "_id": "30000000000000000000000000000012",
+    "type": "RoomSettings",
+    "roomId": "a0000000000000000000000000000012",
+    "commentThresholdEnabled": true,
+    "commentThreshold": -2,
+    "commentTags": [],
+    "surveyEnabled": false,
+    "surveyType": "FEEDBACK",
+    "focusModeEnabled": false
+  },
+  {
+    "_id": "30000000000000000000000000000013",
+    "type": "RoomSettings",
+    "roomId": "a0000000000000000000000000000013",
+    "commentThresholdEnabled": false,
+    "commentThreshold": -10,
+    "commentTags": [],
+    "surveyEnabled": false,
+    "surveyType": "FEEDBACK",
+    "focusModeEnabled": false
+  },
+  {
+    "_id": "30000000000000000000000000000014",
+    "type": "RoomSettings",
+    "roomId": "a0000000000000000000000000000019",
+    "commentThresholdEnabled": true,
+    "commentThreshold": -10,
+    "commentTags": [
+      "Lost"
+    ],
+    "surveyEnabled": false,
+    "surveyType": "FEEDBACK",
+    "focusModeEnabled": false
+  }
+]
