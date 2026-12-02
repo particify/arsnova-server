@@ -74,31 +74,29 @@ docker_image:
   stage: deploy
   dependencies: []
   image:
-    name: gcr.io/kaniko-project/executor:debug@sha256:2562c4fe551399514277ffff7dcca9a3b1628c4ea38cb017d7286dc6ea52f4cd
-    entrypoint: [""]
-  # The default before_script needs npm, which the Kaniko image lacks.
+    name: quay.io/podman/stable:v5.8.9-immutable@sha256:0ccbc4e7f79f9c33e7fc959be59f714abbc0f4c9cffbe14f5bceff537a014738
+  # The default before_script needs npm, which the Podman image lacks.
   before_script:
     - date
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: on_success
       variables:
-        DOCKER_TAG: next
+        CONTAINER_TAG: next
     - when: manual
       variables:
-        DOCKER_TAG: dev-$CI_COMMIT_REF_SLUG
+        CONTAINER_TAG: dev-$CI_COMMIT_REF_SLUG
   variables:
-    DOCKER_IMAGE: $CI_REGISTRY/$CI_PROJECT_PATH/$PROJECT
-    KANIKO_CONTEXT: $CI_PROJECT_DIR/$PROJECT
-    KANIKO_DOCKERFILE: $CI_PROJECT_DIR/$PROJECT/.docker/Dockerfile
+    CONTAINER_IMAGE: $CI_REGISTRY/$CI_PROJECT_PATH/$PROJECT
+    CONTAINER_CONTEXT: $CI_PROJECT_DIR/$PROJECT
+    CONTAINERFILE: $CI_PROJECT_DIR/$PROJECT/.docker/Dockerfile
   allow_failure: true
   interruptible: false
   script:
-    - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    - /kaniko/executor
-      --context "$KANIKO_CONTEXT"
-      --dockerfile "$KANIKO_DOCKERFILE"
-      --destination "$DOCKER_IMAGE:$DOCKER_TAG"
-      --build-arg "BUILD_DIR=`echo $BUILD_DIR`"
+    - podman login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - podman build
+      --tag "$CONTAINER_IMAGE:$CONTAINER_TAG"
+      --file "$CONTAINERFILE"
       --build-arg "COREPACK_VERSION=`echo $COREPACK_VERSION`"
+      "$CONTAINER_CONTEXT"
+    - podman push "$CONTAINER_IMAGE:$CONTAINER_TAG"
