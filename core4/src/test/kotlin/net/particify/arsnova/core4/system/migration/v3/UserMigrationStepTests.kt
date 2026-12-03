@@ -10,13 +10,13 @@ import org.junit.jupiter.api.Test
 import tools.jackson.module.kotlin.readValue
 
 class UserMigrationStepTests : MigrationStepTests() {
-  private fun user(number: Int) = row("\"user\".\"user\"", uuid(id('b', number)))
+  private fun user(number: Int) = row(""""user"."user"""", uuid(id('b', number)))
 
   private fun roles(userId: UUID): List<String> =
       jdbcClient
           .sql(
-              "SELECT r.name FROM \"user\".user_role_mapping m " +
-                  "JOIN \"user\".role r ON r.id = m.role_id WHERE m.user_id = :id")
+              """SELECT r.name FROM "user".user_role_mapping m """ +
+                  """JOIN "user".role r ON r.id = m.role_id WHERE m.user_id = :id""")
           .param("id", userId)
           .query(String::class.java)
           .list()

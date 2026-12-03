@@ -284,7 +284,7 @@ class TemplateQuestionnaireServiceTest {
   fun shouldSearchTemplateTextsLiterally() {
     templatingService.findRoomlessIdsMatchingText("50%_off\\")
     Mockito.verify(contentRepository)
-        .findRoomlessQuestionnaireIdsByContentTextLike("%50\\%\\_off\\\\%")
+        .findRoomlessQuestionnaireIdsByContentTextLike("""%50\%\_off\\%""")
   }
 
   @Test

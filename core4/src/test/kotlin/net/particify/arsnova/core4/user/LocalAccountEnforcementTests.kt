@@ -197,8 +197,8 @@ class LocalAccountsDisabledTests : LocalAccountEnforcementTestSupport() {
   }
 
   private fun login(providerId: String?, username: String, password: String): ResultActions {
-    val providerIdEntry = providerId?.let { ",\"providerId\":\"$it\"" } ?: ""
-    val body = "{\"username\":\"$username\",\"password\":\"$password\"$providerIdEntry}"
+    val providerIdEntry = providerId?.let { ""","providerId":"$it"""" } ?: ""
+    val body = """{"username":"$username","password":"$password"$providerIdEntry}"""
     return mockMvc.perform(
         post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
   }

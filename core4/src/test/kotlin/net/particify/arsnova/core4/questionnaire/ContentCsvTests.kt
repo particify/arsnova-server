@@ -97,6 +97,8 @@ private val V3_CSV =
     """
         .trimIndent()
 
+/** Kept escaped, because the tabs would be invisible in a raw string. */
+@Suppress("StringShouldBeRawString")
 private val V3_TSV =
     HEADER.replace(',', '\t') +
         "\nCHOICE\tWhich are primes?\t\t\"2\n3\n4\"\t\"2\n3\"\ttrue\ttrue\t60" +
@@ -211,7 +213,15 @@ class ContentCsvTests {
   @Test
   fun shouldDetectSeparatorFromHeader() {
     val semicolons = createQuestionnaire()
-    val text = "\uFEFFformat;body;options\nCHOICE;\"Pick; one\";\"A\nB\"\nTEXT;Why?;"
+    val text =
+        "\uFEFF" +
+            """
+            format;body;options
+            CHOICE;"Pick; one";"A
+            B"
+            TEXT;Why?;
+            """
+                .trimIndent()
     Assertions.assertEquals(ContentCsvImportResult(2, 2, listOf()), import(semicolons, text))
     Assertions.assertEquals("Pick; one", contentsOf(semicolons)[0].body)
     val tabs = createQuestionnaire()

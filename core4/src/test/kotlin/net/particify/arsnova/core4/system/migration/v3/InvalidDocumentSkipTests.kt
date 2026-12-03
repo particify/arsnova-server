@@ -149,7 +149,7 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
     Assertions.assertEquals(
         listOf<UUID>(), existing("questionnaire.content", contents[0].id(), contents[1].id()))
     Assertions.assertEquals(0, rowsOfContents("questionnaire.round r", contents.take(2)))
-    Assertions.assertEquals(listOf<UUID>(), existing("\"user\".\"user\"", missingAnswerer))
+    Assertions.assertEquals(listOf<UUID>(), existing(""""user"."user"""", missingAnswerer))
   }
 
   /** Its answers are fetched ahead, but converted while it is migrated. */
@@ -185,7 +185,7 @@ class InvalidDocumentSkipTests : MigrationIntegrationTests() {
   @Test
   fun shouldLeaveNoTombstoneOfASkippedTemplateBehind() {
     Assertions.assertEquals(listOf<UUID>(), existing("questionnaire.template", invalidTemplate))
-    Assertions.assertEquals(listOf<UUID>(), existing("\"user\".\"user\"", missingTemplateCreator))
+    Assertions.assertEquals(listOf<UUID>(), existing(""""user"."user"""", missingTemplateCreator))
   }
 
   private fun migrateSeriesWithEmptyAllDocs(): Throwable? {

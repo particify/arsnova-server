@@ -17,7 +17,7 @@ private val DEFAULT_SCOPE = listOf(OPENID_SCOPE, "email", "profile")
 private val ISSUER_SCHEMES = setOf("http", "https")
 
 /** A scope token as RFC 6749 defines it: printable ASCII except space, `"` and `\`. */
-private val SCOPE_TOKEN = Regex("[\\x21\\x23-\\x5B\\x5D-\\x7E]+")
+private val SCOPE_TOKEN = Regex("""[\x21\x23-\x5B\x5D-\x7E]+""")
 
 /**
  * OpenID Connect relying party registrations. An empty registration map disables OpenID Connect

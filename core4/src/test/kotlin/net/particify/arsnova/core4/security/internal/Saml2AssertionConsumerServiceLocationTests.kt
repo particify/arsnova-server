@@ -21,8 +21,9 @@ private val OTHER_REGISTRATION_ID = UUID.fromString("7f0e9c24-8b1d-4a5e-9c36-2d7
 private val RESOLVED_PRIMARY = "$BASE_URL/auth/callback/saml"
 private val RESOLVED_DEFAULT = "$BASE_URL/login/saml2/sso/$REGISTRATION_ID"
 
-private val ASSERTION_CONSUMER_SERVICE_PATTERN = Regex("<[\\w:]*AssertionConsumerService\\s[^>]*>")
-private val XML_ATTRIBUTE_PATTERN = Regex("([\\w:]+)=\"([^\"]*)\"")
+private val ASSERTION_CONSUMER_SERVICE_PATTERN =
+    Regex("""<[\w:]*AssertionConsumerService\s[^>]*>""")
+private val XML_ATTRIBUTE_PATTERN = Regex("""([\w:]+)="([^"]*)"""")
 
 /** Which locations a registration accepts assertions at, and how the metadata advertises them. */
 class Saml2AssertionConsumerServiceLocationTests {

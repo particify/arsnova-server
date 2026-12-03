@@ -29,7 +29,7 @@ class JwtController(
 ) {
   companion object {
     private const val REPLACEMENT_PATTERN: String = "$1-$2-$3-$4-$5"
-    private val pattern: Pattern = Pattern.compile("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})")
+    private val pattern: Pattern = Pattern.compile("""(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})""")
   }
 
   val uriHeader = securityProperties.authorizeUriHeader

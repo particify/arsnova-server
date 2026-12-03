@@ -27,6 +27,6 @@ fun htmlErrorPage(
 }
 
 private fun closeButton(closeScript: String): String =
-    "<button id=\"close\" type=\"button\">Close</button><script>" +
+    """<button id="close" type="button">Close</button><script>""" +
         "document.getElementById('close').addEventListener('click', () => $closeScript)" +
         "</script>"

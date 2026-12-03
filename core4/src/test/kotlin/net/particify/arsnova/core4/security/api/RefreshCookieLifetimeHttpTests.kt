@@ -66,8 +66,8 @@ class RefreshCookieLifetimeHttpTests {
 
   private fun login(user: LdapTestUser, rememberMe: Boolean): MvcResult {
     val body =
-        "{\"username\":\"${user.userId}\",\"password\":\"${user.password}\"," +
-            "\"providerId\":\"$LDAP_PROVIDER_ID\",\"rememberMe\":$rememberMe}"
+        """{"username":"${user.userId}","password":"${user.password}",""" +
+            """"providerId":"$LDAP_PROVIDER_ID","rememberMe":$rememberMe}"""
     return mockMvc
         .perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isOk())

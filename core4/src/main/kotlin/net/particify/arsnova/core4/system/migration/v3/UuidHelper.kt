@@ -17,7 +17,7 @@ object UuidHelper {
   private const val BITMASK_12_LSB = 0xFFFL
   private const val BITMASK_VERSION_7 = 0x7000L
   private val BITMASK_VARIANT_4 = 0x8000000000000000u.toLong()
-  private val pattern: Pattern = Pattern.compile("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})")
+  private val pattern: Pattern = Pattern.compile("""(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})""")
 
   fun stringToUuid(uuidString: String?): UUID? {
     if (uuidString.isNullOrEmpty()) {

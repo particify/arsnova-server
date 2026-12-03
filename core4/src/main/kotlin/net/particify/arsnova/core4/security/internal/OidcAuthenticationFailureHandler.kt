@@ -14,7 +14,7 @@ internal const val OIDC_AUTHORIZATION_PATH = "/oauth2/authorization/{registratio
 internal const val OIDC_REDIRECT_PATH = "/login/oauth2/code/{registrationId}"
 
 /** RFC 6749's charset for `error`, which rules out CR and LF, with a bound on the length. */
-private val ERROR_CODE = Regex("[\\x20\\x21\\x23-\\x5B\\x5D-\\x7E]{1,64}")
+private val ERROR_CODE = Regex("""[\x20\x21\x23-\x5B\x5D-\x7E]{1,64}""")
 
 private const val INVALID_ERROR_CODE = "invalid_error"
 
