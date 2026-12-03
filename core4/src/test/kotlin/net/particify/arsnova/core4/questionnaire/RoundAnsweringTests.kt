@@ -279,16 +279,14 @@ class RoundAnsweringTests {
     val questionnaire = createQuestionnaire(QuestionnaireType.QUIZ)
     val content = createChoiceContent(questionnaire.id!!, DURATION)
     val round = startLiveContent(content.id!!)
-    val endTime = round.answeringEndTime!!
+    val endTime = reload(round).answeringEndTime!!
     Assertions.assertNull(round.answeringPausedAt)
     val beforeStop = Instant.now()
     publishingService.stopLiveContent(questionnaire.id!!)
     val afterStop = Instant.now()
     val stoppedRound = reload(round)
     Assertions.assertTrue(stoppedRound.closed)
-    Assertions.assertEquals(
-        endTime.truncatedTo(ChronoUnit.MILLIS),
-        stoppedRound.answeringEndTime!!.truncatedTo(ChronoUnit.MILLIS))
+    Assertions.assertEquals(endTime, stoppedRound.answeringEndTime)
     Assertions.assertNotNull(stoppedRound.answeringPausedAt)
     Assertions.assertFalse(stoppedRound.answeringPausedAt!!.isBefore(beforeStop))
     Assertions.assertFalse(stoppedRound.answeringPausedAt!!.isAfter(afterStop))
