@@ -30,6 +30,7 @@ repositories {
 dependencies {
   implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
   implementation(platform(libs.spring.modulith.bom))
+  implementation(platform(libs.querydsl.bom))
   implementation(project(":common"))
   implementation(libs.kotlin.reflect)
   implementation(libs.spring.actuator)
@@ -83,7 +84,9 @@ dependencies {
   testImplementation(libs.testcontainers.postgresql)
   testImplementation(libs.unboundid.ldapsdk)
   testRuntimeOnly(libs.junit.launcher)
+  kapt(platform(libs.querydsl.bom))
   kapt(variantOf(libs.querydsl.apt) { classifier("jakarta") })
+  kaptTest(platform(libs.querydsl.bom))
   kaptTest(variantOf(libs.querydsl.apt) { classifier("jakarta") })
 
   if (compose) {
