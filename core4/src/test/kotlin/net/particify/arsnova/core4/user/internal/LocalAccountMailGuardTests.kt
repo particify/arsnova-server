@@ -46,8 +46,8 @@ class LocalAccountMailGuardTests {
         override fun sendMail(
             address: String,
             template: String,
-            data: Map<String, Any>,
-            locale: Locale
+            locale: Locale,
+            data: () -> Map<String, Any>
         ) {
           error("No mail is sent while the application starts")
         }

@@ -12,9 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import net.particify.arsnova.core4.common.ServiceProperties
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.MailService
 import net.particify.arsnova.core4.mail.config.MailProperties
-import net.particify.arsnova.core4.mail.exception.MailAddressTemporarilyBlockedException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException
@@ -66,11 +66,25 @@ class MailServiceImpl(
     }
   }
 
-  override fun sendMail(address: String, template: String, data: Map<String, Any>, locale: Locale) {
+  override fun sendMail(
+      address: String,
+      template: String,
+      locale: Locale,
+      data: () -> Map<String, Any>
+  ) {
     val recipient = parseRecipient(address)
     if (!tryBlockAddress(recipient.address.lowercase())) {
       throw MailAddressTemporarilyBlockedException()
     }
+    sendMail(recipient, template, data(), locale)
+  }
+
+  private fun sendMail(
+      recipient: InternetAddress,
+      template: String,
+      data: Map<String, Any>,
+      locale: Locale
+  ) {
     val msg: MimeMessage = mailSender.createMimeMessage()
     val helper = MimeMessageHelper(msg, true, "UTF-8")
     try {
@@ -82,7 +96,8 @@ class MailServiceImpl(
           processTemplate(template, data, TemplateMode.TEXT, locale),
           processTemplate(template, data, TemplateMode.HTML, locale))
 
-      logger.info("Sending mail \"{}\" from \"{}\" to \"{}\"", template, msg.from, address)
+      logger.info(
+          "Sending mail \"{}\" from \"{}\" to \"{}\"", template, msg.from, recipient.address)
       mailSender.send(msg)
     } catch (e: MailException) {
       logger.warn("Mail \"{}\" could not be sent.", template, e)

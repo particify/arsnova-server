@@ -10,8 +10,8 @@ import java.util.Locale
 import java.util.Properties
 import net.particify.arsnova.core4.common.ServiceProperties
 import net.particify.arsnova.core4.common.exception.InvalidInputException
+import net.particify.arsnova.core4.mail.MailAddressTemporarilyBlockedException
 import net.particify.arsnova.core4.mail.config.MailProperties
-import net.particify.arsnova.core4.mail.exception.MailAddressTemporarilyBlockedException
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -76,6 +76,27 @@ class MailServiceImplTests {
     assertThrows<MailAddressTemporarilyBlockedException> {
       mailService.sendMail("repeated@example.com", TEMPLATE, mapOf(), Locale.ENGLISH)
     }
+  }
+
+  @Test
+  fun shouldNotSupplyDataForBlockedAddress() {
+    mailService.sendMail("supplied@example.com", TEMPLATE, mapOf(), Locale.ENGLISH)
+    var supplied = false
+    assertThrows<MailAddressTemporarilyBlockedException> {
+      mailService.sendMail("supplied@example.com", TEMPLATE, Locale.ENGLISH) {
+        supplied = true
+        mapOf()
+      }
+    }
+    Assertions.assertFalse(supplied)
+  }
+
+  @Test
+  fun shouldNotSendIfDataCannotBeSupplied() {
+    assertThrows<IllegalStateException> {
+      mailService.sendMail("unsupplied@example.com", TEMPLATE, Locale.ENGLISH) { error("No data") }
+    }
+    Mockito.verify(mailSender, Mockito.never()).send(Mockito.any(MimeMessage::class.java))
   }
 
   @Test

@@ -84,6 +84,26 @@ class UserMutationControllerTests {
         resetPasswordErrorExtensions("ä".repeat(30) + STRONG_PASSWORD))
   }
 
+  /** A code of another length is rejected as input before an attempt is counted. */
+  @Test
+  fun shouldRejectVerificationCodeOfOtherLength() {
+    listOf("12345678901", "12345", "1234567").forEach { code ->
+      val mailAddress = "code-length-${UUID.randomUUID()}@example.com"
+      userService.save(
+          User(
+              mailAddress = mailAddress,
+              password = passwordEncoder.encode(PASSWORD),
+              verificationCode = VERIFICATION_CODE,
+              verificationExpiresAt = Instant.now().plus(1, ChronoUnit.HOURS)))
+      val error = resetPasswordError(mailAddress, STRONG_PASSWORD, code)
+      Assertions.assertEquals(
+          "BAD_REQUEST", (error["extensions"] as Map<*, *>)["classification"], "$code: $error")
+      Assertions.assertNotEquals("Invalid verification code", error["message"], code)
+      Assertions.assertEquals(
+          0, userService.findByMailAddress(mailAddress)!!.verificationErrors, code)
+    }
+  }
+
   private fun resetPasswordErrorExtensions(password: String): Any? {
     val mailAddress = "rejected-password-${UUID.randomUUID()}@example.com"
     userService.save(
@@ -92,17 +112,24 @@ class UserMutationControllerTests {
             password = passwordEncoder.encode(PASSWORD),
             verificationCode = VERIFICATION_CODE,
             verificationExpiresAt = Instant.now().plus(1, ChronoUnit.HOURS)))
+    return resetPasswordError(mailAddress, password, VERIFICATION_CODE.toString())["extensions"]
+  }
+
+  private fun resetPasswordError(
+      mailAddress: String,
+      password: String,
+      code: String
+  ): Map<String, Any> {
     val response =
         graphQlService.executeAsCurrentUser(
             """
             mutation {
               resetUserPassword(
-                mailAddress: "$mailAddress", password: "$password", verificationCode: "$VERIFICATION_CODE"
+                mailAddress: "$mailAddress", password: "$password", verificationCode: "$code"
               ) { id }
             }
             """)
     @Suppress("UNCHECKED_CAST")
-    val error = (response.toMap()["errors"] as List<Map<String, Any>>).single()
-    return error["extensions"]
+    return (response.toMap()["errors"] as List<Map<String, Any>>).single()
   }
 }
