@@ -26,8 +26,7 @@ class UserExceptionResolverAdapter : DataFetcherExceptionResolverAdapter() {
               builder
                   .errorType(ErrorType.NOT_FOUND)
                   .message(if (ex.id != null) "${ex.message}: ${ex.id}" else ex.message)
-          is InvalidUserStateException ->
-              builder.errorType(ErrorType.BAD_REQUEST).message("${ex.message}: ${ex.id}")
+          is InvalidUserStateException,
           is InvalidVerificationCodeException,
           is MailAddressAlreadyInUseException,
           is MailAddressNotAllowedException ->

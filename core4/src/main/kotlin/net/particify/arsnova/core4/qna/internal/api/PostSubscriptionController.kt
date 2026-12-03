@@ -81,6 +81,7 @@ class PostSubscriptionController(
   }
 
   @SubscriptionMapping
+  @PreAuthorize("hasPermission(#qnaId, 'Qna', 'read')")
   fun qnaPostCountSummary(@Argument qnaId: UUID): Flux<PostCountSummary> {
     val initial = Mono.fromCallable { postServiceImpl.loadPostCountSummaryByQnaId(qnaId) }
     val updates =

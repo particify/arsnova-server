@@ -13,13 +13,6 @@ extend type Query {
     last: Int
     before: String
   ): AnnouncementConnection
-  announcementsByUserId(
-    userId: UUID!
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): AnnouncementConnection
 }
 
 extend type Mutation {

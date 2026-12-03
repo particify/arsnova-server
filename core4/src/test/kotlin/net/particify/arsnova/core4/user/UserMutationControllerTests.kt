@@ -104,6 +104,19 @@ class UserMutationControllerTests {
     }
   }
 
+  /** The caller found the account by its mail address and must not learn its ID from the error. */
+  @Test
+  fun shouldReportInvalidUserStateWithoutUserId() {
+    val mailAddress = "no-password-${UUID.randomUUID()}@example.com"
+    val user = userService.save(User(mailAddress = mailAddress))
+    val response =
+        graphQlService.executeAsCurrentUser(
+            """mutation { requestUserPasswordReset(mailAddress: "$mailAddress") }""")
+    val error = response.errors.single()
+    Assertions.assertEquals("BAD_REQUEST", error.errorType.toString())
+    Assertions.assertFalse(error.message!!.contains(user.id.toString()), error.message)
+  }
+
   private fun resetPasswordErrorExtensions(password: String): Any? {
     val mailAddress = "rejected-password-${UUID.randomUUID()}@example.com"
     userService.save(
