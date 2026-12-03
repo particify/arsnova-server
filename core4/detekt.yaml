@@ -7,6 +7,8 @@ complexity:
 style:
   ReturnCount:
     excludeGuardClauses: true
+  StringShouldBeRawString:
+    ignoredCharacters: ['\n', '\r', '\t']
   ThrowsCount:
     excludeGuardClauses: true
     max: 5
