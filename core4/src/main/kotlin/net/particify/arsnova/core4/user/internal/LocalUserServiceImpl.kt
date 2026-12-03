@@ -256,7 +256,12 @@ class LocalUserServiceImpl(
     val currentUser =
         checkVerificationCode(user, verificationCode) { it.unverifiedMailAddress == null }
     checkNewPassword(currentUser, password, currentUser.mailAddress)
-    currentUser.password = encodePassword(password)
+    val encodedPassword = encodePassword(password)
+    // A first password, set through the shared setup flow, replaces no credential to revoke.
+    if (currentUser.password != null) {
+      invalidateSessions(currentUser)
+    }
+    currentUser.password = encodedPassword
     currentUser.passwordChangedAt = Instant.now()
     currentUser.resetVerification()
     val persistedUser = redeemingVerificationCode { userRepository.save(currentUser) }
@@ -355,9 +360,18 @@ class LocalUserServiceImpl(
     checkNewPassword(user, newPassword, user.mailAddress)
     user.password = encodePassword(newPassword)
     user.passwordChangedAt = Instant.now()
+    invalidateSessions(user)
     val persistedUser = userRepository.save(user)
     eventPublisher.publishEvent(UserPasswordChangedEvent(persistedUser.id!!))
     return persistedUser
+  }
+
+  /**
+   * Ends every session of the user, the requesting one included, by rejecting the refresh tokens
+   * issued so far. Access tokens stay valid until they expire.
+   */
+  private fun invalidateSessions(user: User) {
+    user.tokenVersion = user.tokenVersion!! + 1
   }
 
   private fun toFixedLength(code: Int): String {
