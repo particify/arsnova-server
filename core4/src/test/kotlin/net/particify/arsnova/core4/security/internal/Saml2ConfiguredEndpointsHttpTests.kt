@@ -52,7 +52,7 @@ private const val PROTOCOL_NAMESPACE = "urn:oasis:names:tc:SAML:2.0:protocol"
 
 /** The response's own issuer, which precedes the assertion's in document order. */
 private val RESPONSE_ISSUER_PATTERN =
-    Regex("<[\\w:]*Issuer[\\s>].*?</[\\w:]*Issuer>", RegexOption.DOT_MATCHES_ALL)
+    Regex("""<[\w:]*Issuer[\s>].*?</[\w:]*Issuer>""", RegexOption.DOT_MATCHES_ALL)
 
 /** A `Saml2Error` code, as opposed to its description, which is not shown. */
 private val ERROR_CODE_PARAGRAPH = Regex("<p>[a-z_]+</p>")

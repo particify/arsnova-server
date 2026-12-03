@@ -27,8 +27,8 @@ private const val ENTITLEMENT_ATTRIBUTE = "urn:oid:1.3.6.1.4.1.5923.1.1.1.7"
 private const val SUBJECT_ID_REQUIREMENT = "urn:oasis:names:tc:SAML:profiles:subject-id:req"
 private const val URI_NAME_FORMAT = "urn:oasis:names:tc:SAML:2.0:attrname-format:uri"
 
-private val REQUESTED_ATTRIBUTE_PATTERN = Regex("<[\\w:]*RequestedAttribute\\s[^>]*>")
-private val XML_ATTRIBUTE_PATTERN = Regex("([\\w:]+)=\"([^\"]*)\"")
+private val REQUESTED_ATTRIBUTE_PATTERN = Regex("""<[\w:]*RequestedAttribute\s[^>]*>""")
+private val XML_ATTRIBUTE_PATTERN = Regex("""([\w:]+)="([^"]*)"""")
 
 /**
  * What the published service provider metadata asks an identity provider to release. Asserted on

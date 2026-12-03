@@ -20,8 +20,8 @@ private const val OCTAL = 8
 private const val PACKAGE_DIRECTORY = "package/"
 private val NEEDED_ENTRY =
     Regex(
-        "package/(package\\.json|LICENSE\\.txt|NOTICE\\.md|THIRD_PARTY_LICENSES\\.md|" +
-            "src/index\\.ts|src/\\w+\\.json)")
+        """package/(package\.json|LICENSE\.txt|NOTICE\.md|THIRD_PARTY_LICENSES\.md|""" +
+            """src/index\.ts|src/\w+\.json)""")
 private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9-]*")
 
 /**
@@ -88,7 +88,7 @@ internal object PasswordDictionaryPackage {
   ) {
     val source = entries.getValue("src/index.ts")
     val imports =
-        Regex("import (\\w+) from '\\./(\\w+)\\.json'").findAll(source).associate {
+        Regex("""import (\w+) from '\./(\w+)\.json'""").findAll(source).associate {
           it.groupValues[1] to it.groupValues[2]
         }
     val body = source.substringAfter("const dictionary = {").substringBefore("}")
@@ -97,7 +97,7 @@ internal object PasswordDictionaryPackage {
           it.groupValues[1] to readList(entries, imports.getValue(it.groupValues[2]))
         }
     val grouped =
-        Regex("\\.\\.\\.(\\w+)").findAll(body).flatMap {
+        Regex("""\.\.\.(\w+)""").findAll(body).flatMap {
           readGroups(entries, imports.getValue(it.groupValues[1])).entries.map { (name, words) ->
             name to words
           }

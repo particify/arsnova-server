@@ -113,7 +113,7 @@ class PasswordChangeSessionHttpTests {
   private fun reload(mailAddress: String) = userService.findByMailAddress(mailAddress)!!
 
   private fun login(mailAddress: String): Cookie {
-    val body = "{\"username\":\"$mailAddress\",\"password\":\"$OLD_PASSWORD\"}"
+    val body = """{"username":"$mailAddress","password":"$OLD_PASSWORD"}"""
     val request =
         post("/auth/login")
             .with(user("challenge").roles("CHALLENGE_SOLVED"))

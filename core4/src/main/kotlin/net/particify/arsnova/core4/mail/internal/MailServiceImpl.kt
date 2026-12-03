@@ -96,8 +96,7 @@ class MailServiceImpl(
           processTemplate(template, data, TemplateMode.TEXT, locale),
           processTemplate(template, data, TemplateMode.HTML, locale))
 
-      logger.info(
-          "Sending mail \"{}\" from \"{}\" to \"{}\"", template, msg.from, recipient.address)
+      logger.info("""Sending mail "{}" from "{}" to "{}"""", template, msg.from, recipient.address)
       mailSender.send(msg)
     } catch (e: MailException) {
       logger.warn("Mail \"{}\" could not be sent.", template, e)

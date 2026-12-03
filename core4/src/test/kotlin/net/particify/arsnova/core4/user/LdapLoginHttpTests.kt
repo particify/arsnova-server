@@ -79,8 +79,8 @@ class LdapLoginHttpTests {
   }
 
   private fun login(providerIdValue: String?, username: String, password: String): ResultActions {
-    val providerIdEntry = providerIdValue?.let { ",\"providerId\":\"$it\"" } ?: ""
-    val body = "{\"username\":\"$username\",\"password\":\"$password\"$providerIdEntry}"
+    val providerIdEntry = providerIdValue?.let { ""","providerId":"$it"""" } ?: ""
+    val body = """{"username":"$username","password":"$password"$providerIdEntry}"""
     return mockMvc.perform(
         post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
   }
