@@ -5,6 +5,7 @@ package net.particify.arsnova.core4.questionnaire
 
 import java.util.UUID
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import net.particify.arsnova.core4.common.event.ReceivedEvents
 import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
@@ -165,14 +166,14 @@ class ContentMoveTests {
     val source = createQuestionnaire(QuestionnaireType.SURVEY)
     val moved = createContent(source, "Moved")
     val target = createQuestionnaire(QuestionnaireType.SURVEY)
-    val updated = mutableListOf<UUID>()
-    val subscription =
-        questionnaireEventPublisher.questionnaireUpdatedFlux().subscribe { updated.add(it) }
-    try {
-      contentService.moveContentToQuestionnaire(moved.id!!, target.id!!)
-    } finally {
-      subscription.dispose()
-    }
+    val updated =
+        ReceivedEvents(questionnaireEventPublisher.questionnaireUpdatedFlux()) {
+              UUID.randomUUID().also(questionnaireEventPublisher::publishQuestionnaireUpdated)
+            }
+            .use {
+              contentService.moveContentToQuestionnaire(moved.id!!, target.id!!)
+              it.get()
+            }
     Assertions.assertTrue(updated.containsAll(listOf(source.id!!, target.id!!)))
   }
 }

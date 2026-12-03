@@ -110,6 +110,10 @@ class PostQueryController(
     return post.auditMetadata.createdAt?.atOffset(ZoneOffset.UTC)
   }
 
+  /**
+   * Queries the database, so subscriptions must not select it: their field resolvers run while the
+   * event is delivered, see [net.particify.arsnova.core4.common.event.EventSink].
+   */
   @SchemaMapping(typeName = "Post")
   fun userVote(post: Post, @AuthenticationPrincipal user: AuthenticatedUser?): Int {
     if (user == null) {

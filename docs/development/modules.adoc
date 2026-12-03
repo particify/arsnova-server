@@ -12,7 +12,7 @@ so a module boundary is enforced by a test rather than by convention alone.
 |Module |Owns
 
 |`common`
-|Shared building blocks: auditing metadata, ID generators, base events and exceptions, text rendering, service properties and the public routes contract.
+|Shared building blocks: auditing metadata, ID generators, base events and exceptions, the sinks handing events to subscriptions, text rendering, service properties and the public routes contract.
 
 |`mail`
 |Sending mail from templates, and the limit on how often a mail is sent to the same address.
