@@ -4,6 +4,10 @@ logging:
 spring:
   liquibase:
     contexts: default,dev
+  modulith:
+    moments:
+      # Its auto-configuration enables scheduling, too.
+      enabled: false
 
 security:
   jwt:
@@ -24,3 +28,6 @@ mail:
 
 service:
   root-url: http://localhost:4200
+
+tasks:
+  enabled: false
