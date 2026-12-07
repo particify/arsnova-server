@@ -61,6 +61,8 @@ Are kept out by TLS, terminated by the gateway or by a proxy in front of it.
 Without either, an installation serves plain HTTP.
 A compromised service::
 Can reach only what it shares a network with, see <<network-separation>>.
+Where the runtime restricts core4's outbound connections,
+core4 reaches only the external hosts allowed, see <<outbound-requests>>.
 Dependencies::
 Can change underneath a release, see <<dependencies>>.
 
@@ -99,6 +101,23 @@ A runtime has to provide the following separation:
   The services which render user content, such as the formatting service,
   can reach neither a database nor anything outside.
 * core4 reaches the data of the version 3 services only while it migrates them.
+
+[#least-privilege]
+=== Least privilege
+
+A runtime has to restrict each service to what it needs at runtime:
+
+* The images of the services run as an unprivileged user, UID 65532.
+  Nothing outside the image depends on that number,
+  because whatever a service reads from the host only has to be readable for others.
+* No service holds a capability beyond those its image needs to start,
+  and none can gain privileges.
+* Each service has a read-only file system and writes only to its data and to temporary file
+  systems, which allow no execution,
+  so a compromised service can neither change its own code nor execute files it writes there.
+* The number of processes and threads in each service is limited.
+* The services which handle requests from outside the installation cannot use the kernel interfaces
+  they do not need and which kernel exploits rely on.
 
 === Request size
 
@@ -150,6 +169,18 @@ Every target comes from the operator's configuration.
 
 A change which makes a service fetch a URL taken from API input has to restrict the target to what
 the configuration allows, so that the service cannot be made to request an arbitrary host.
+
+A runtime can restrict core4's connections to hosts outside the installation to the targets its
+configuration names, so that a compromised core4 cannot send data anywhere else.
+Such a restriction has to sit outside core4 and admit exact hostnames only,
+because any host which publishes content for anyone would be a way out,
+and name resolution must not leave the installation either.
+Every client in core4 which connects to such hosts honors the JVM's proxy properties,
+which is how a runtime routes them through such a restriction;
+mail and LDAP open a `CONNECT` tunnel through the proxy.
+The HTTP clients core4 builds itself take their settings from Spring Boot's shared
+`HttpClientSettings`.
+A new client has to do the same.
 
 [#framing]
 === Framing

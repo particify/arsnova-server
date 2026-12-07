@@ -31,6 +31,14 @@ In the repository they live in `.docker/compose/production`.
 
 . link:https://github.com/particify/arsnova-server/releases[Download the latest release].
 . Extract the archive and switch to the extracted directory.
+. Run `./particifyctl setup`.
+  It asks for the address the installation is reached at and whether to enable local accounts,
+  and for those, which rely on mail, for the mail server and the sender address.
+  It writes the answers to `local.env` and `core4-config/application.yaml`,
+  and generates the configuration.
+  Without a terminal, pass them as `--url`, `--mail-host` and `--mail-sender-address`,
+  or `--url` and `--no-local-accounts`.
+  Without local accounts, no one can create rooms until an SSO login is configured.
 . Run `./particifyctl` to list all available commands.
 
 === Directory layout
@@ -47,7 +55,8 @@ Everything but `provided/` is yours to edit.
 `provided/` is replaced wholesale by the next release, so a change made there is lost on the next
 update; override the setting in `local.env` or `local.compose.yaml` instead.
 `particifyctl` additionally writes `.env`, `.compose.yaml`, `.version`, `apisix.yaml` and
-`apisix-config.yaml`, which are generated and should not be edited either.
+`apisix-config.yaml`, and with an <<Egress proxy>> `egress-proxy.yaml`,
+which are generated and should not be edited either.
 
 `local.env`, `.env` and `.compose.yaml` hold the secrets, so `particifyctl` makes them readable by
 their owner only.
@@ -59,6 +68,14 @@ Run `particifyctl` as the user owning the directory, or as root.
 
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
 . Run `./particifyctl compose down` stop and remove the containers.
+
+`apisix-conf` prepares the gateway's configuration directory and exits,
+so it is listed as exited once the installation is running.
+
+The services run as an unprivileged user.
+`core4-config/` and `core-config/` therefore have to be readable for others,
+which `update-config` checks: `chmod -R o+rX core4-config core-config` makes them so.
+The installation directory is restricted to its owner, which keeps the host's other users out.
 
 The release leaves the logging of the containers to the engine's configuration.
 Docker's default `json-file` driver does not rotate its logs, so configure rotation there,
@@ -77,10 +94,12 @@ To persist the configuration, add those variable assignments to `local.env` (one
 |JWT_SECRET |generated |Encryption token for authentication, shared by every service; generated into `local.env` when it is unset
 |CHALLENGE_SECRET |generated |Token for the registration challenge, generated into `local.env` when it is unset
 |CORE4_POSTGRESQL_PASSWORD |generated |Password of core4's database, generated into `local.env` when it is unset, see <<Database password>>
-|JWT_DOMAIN |example.com |A domain usable as server ID (used for the JWT issuer/audience claim)
-|ARSNOVA_HOSTNAME |localhost |Hostname for the application
+|JWT_DOMAIN |set by `setup` |A domain usable as server ID (used for the JWT issuer/audience claim); changing it invalidates every token the services have issued
+|ARSNOVA_HOSTNAME |set by `setup` |Hostname for the application
 |COMPOSE_PROFILES | |Set to `v3-migration` to start the version 3 services a data migration reads
 |LEGACY_POSTGRESQL_TAG | |Version (Docker) tag for the PostgreSQL databases of the v3 services; required only with the `v3-migration` profile
+|EGRESS_PROXY | |Set to `report` or `enforce` to let core4 reach other hosts only through a proxy, see <<Egress proxy>>
+|EGRESS_ALLOWED_HOSTS | |Hostnames core4 may reach through the proxy, separated by spaces, each optionally with a port, such as `smtp.example.org:587`
 |WEBSOCKET_TAG |latest |Version (Docker) for the WebSocket service
 |AUTHZ_TAG |latest |Version (Docker) for the authz service, which only a version 3 migration starts
 |CORE_TAG |latest |Version (Docker) for the v3 core service
@@ -107,7 +126,7 @@ LDAP, OpenID Connect and SAML registrations and the `ui.*` settings are therefor
 
 `core4` requires `service.root-url`, which has no default, so that file has to exist before the
 service will start.
-`particifyctl` warns when it is missing.
+`setup` creates it, and `update-config` stops while it is missing.
 
 Mail is sent once `mail.host` and `mail.sender-address` are both set.
 `core4` refuses to start with only one of the two, and without both while local accounts are
@@ -266,6 +285,50 @@ so the password protects it where you extend that boundary:
 a port you publish, which Docker opens regardless of a host firewall such as ufw,
 or a container you attach to its network, like the backup container above.
 Such a container needs the new password after a rotation.
+
+=== Egress proxy
+
+With `EGRESS_PROXY` set, core4 reaches hosts outside the installation only through a proxy,
+which admits only the hosts you allow.
+A compromised core4 then cannot send data to any other host.
+
+. Set `EGRESS_PROXY=report` in `local.env`.
+. Set `EGRESS_ALLOWED_HOSTS` to the hosts of the URLs in core4's configuration:
+  identity provider and federation metadata, OpenID Connect issuers,
+  and any other external service your configuration names.
+  Add the mail and directory servers core4 uses, with their ports, such as `smtp.example.org:587`
+  or `ldap.example.org:636`.
+  An entry without a port allows ports 80 and 443.
+  Only exact hostnames are supported, because any host which publishes content for anyone would be
+  a way out for data.
+. Run `./particifyctl run -d`.
+. Use every login method and send a mail, then look for `report_only=denied` in
+  `./particifyctl logs egress-proxy`.
+  `report` forwards those requests but would refuse them with `enforce`.
+  An OpenID Connect provider's discovery document can name further hosts for its token endpoint
+  and its key set, which show up there.
+  Add the hosts you need to `EGRESS_ALLOWED_HOSTS` and run `./particifyctl run -d` again.
+  The proxy reads its configuration only when it starts, so restart it as well,
+  with `./particifyctl compose restart egress-proxy`.
+. Once nothing you need is denied, set `EGRESS_PROXY=enforce`, run `./particifyctl run -d` and
+  restart the proxy.
+  Refused requests show `rbac_access_denied` in its log.
+
+The proxy takes core4 off `uplink` and passes it the proxy in `JDK_JAVA_OPTIONS`.
+Do not set core4's networks or `JDK_JAVA_OPTIONS` in `local.compose.yaml`, or extend the latter from
+`provided/production.egress.compose.yaml`; `update-config` warns otherwise.
+To switch the proxy off, unset `EGRESS_PROXY` and run `./particifyctl run -d --remove-orphans`,
+which also removes the proxy's container.
+While `COMPOSE_PROFILES` names `v3-migration`, core4 reaches other hosts directly,
+so that the version 3 services the migration reads need no exception from the proxy;
+the proxy applies again once you remove the profile after the migration.
+
+To use a proxy of your own instead, leave `EGRESS_PROXY` unset and pass it to core4 in
+`JDK_JAVA_OPTIONS` in `local.compose.yaml`, as `provided/production.egress.compose.yaml` does,
+including `http.nonProxyHosts`: core4 calls the formatting service, `arsnova-server-formatting`,
+directly.
+core4 reaches mail and directory servers through it with `CONNECT` as well,
+which many proxies allow only to port 443 unless configured otherwise.
 
 == Upgrading from version 3
 

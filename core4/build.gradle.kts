@@ -231,6 +231,7 @@ fun withoutAot(
 
 jib {
   from { setImage(libs.versions.eclipse.temurin.container.image) }
+  container.user = "65532:65532"
   // Spring Boot adds developmentOnly to runtimeClasspath, which Jib packages by default.
   configurationName = "productionRuntimeClasspath"
 }

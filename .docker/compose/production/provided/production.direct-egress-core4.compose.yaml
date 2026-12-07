@@ -1,0 +1,6 @@
+# Added by particifyctl unless EGRESS_PROXY is set, and during a migration: core4 reaches the
+# external parties it talks to directly.
+services:
+  arsnova-server-core4:
+    networks:
+      - uplink

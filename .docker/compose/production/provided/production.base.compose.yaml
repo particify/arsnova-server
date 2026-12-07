@@ -1,49 +1,122 @@
-# no-new-privileges and the networks are set here rather than in the shared definitions: the
-# development containers rely on sudo, and a single network keeps the development environment easy
-# to debug and to capture traffic in.
+# The restrictions and the networks are set here rather than in the shared definitions: the
+# development containers rely on sudo and write into their own file system, and a single network
+# keeps the development environment easy to debug and to capture traffic in.
+#
+# Every service runs without capabilities and on a read-only file system, with a tmpfs wherever it
+# writes something other than its data. Nothing on a tmpfs can be executed, and every service gets
+# one over /run, /tmp and /var/tmp, where Podman would otherwise mount executable ones. The process
+# limit counts threads as well and leaves room for the thread pools which grow with the number of
+# processors.
+#
+# The gateway, the egress proxy and the services behind the gateway also run with a seccomp profile,
+# which narrows Docker's default to the address families and system calls they use.
 #
 # Each backing service has an internal network of its own, shared only with the services using it,
 # and so has every service which needs to reach no host outside the installation. Only the gateway
 # and core4 are on uplink, the one network with a route out.
 services:
   arsnova-server-core:
+    cap_drop:
+      - ALL
     networks:
       - couchdb
       - rabbitmq
       - services
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-server-formatting:
+    cap_drop:
+      - ALL
     networks:
       - services
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-server-websocket:
+    cap_drop:
+      - ALL
     networks:
       - rabbitmq
       - services
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
   arsnova-webclient:
+    # nginx starts as root, prepares its cache directories and binds port 80, then hands the
+    # requests to unprivileged workers.
+    cap_add:
+      - CHOWN
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
     networks:
       - services
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/cache/nginx:noexec
+      - /var/tmp:noexec
   couchdb:
+    cap_drop:
+      - ALL
     networks:
       - couchdb
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    # The entrypoint writes the administrator into local.d/docker.ini at every start.
+    tmpfs:
+      - /opt/couchdb/etc/local.d:mode=1777,noexec
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     volumes:
       # Symlinks, so that nothing outside the release is named: a release ships it alone. Sorts
       # before the entrypoint's docker.ini, which is where CouchDB has to be able to persist
       # configuration writes.
       - ./provided/couchdb-custom.ini:/opt/couchdb/etc/local.d/10-custom.ini:ro
   rabbitmq:
+    cap_drop:
+      - ALL
     networks:
       - rabbitmq
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
+    # Started as root, the entrypoint needs capabilities only to switch to this user.
+    user: rabbitmq
     volumes:
       - ./provided/rabbitmq-advanced.config:/etc/rabbitmq/advanced.config:ro
       # Without this the broker enables rabbitmq_prometheus only, and the websocket service has no

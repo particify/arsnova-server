@@ -5,28 +5,49 @@ services:
     volumes:
       - ${CORE_CONFIG_DIR:-./core-config}:/etc/arsnova/core:ro
   arsnova-server-core4:
+    cap_drop:
+      - ALL
     environment:
       # UUID-keyed registration maps (LDAP, SAML) and the camelCase keys of ui.* cannot be
       # expressed as environment variables, because relaxed binding cannot recover the hyphens
       # or the capitalisation. Environment still wins over this file.
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/etc/arsnova/core4/
       SPRING_DATASOURCE_PASSWORD: $CORE4_POSTGRESQL_PASSWORD
+    # The network with a route out comes from production.direct-egress-core4.compose.yaml or
+    # production.egress.compose.yaml, whichever particifyctl adds.
     networks:
       - postgresql-core4
       - rabbitmq
       - services
-      - uplink
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
     volumes:
       - ${CORE4_CONFIG_DIR:-./core4-config}:/etc/arsnova/core4:ro
   postgresql-core4:
+    cap_drop:
+      - ALL
     environment:
       POSTGRES_PASSWORD: $CORE4_POSTGRESQL_PASSWORD
     networks:
       - postgresql-core4
+    pids_limit: 2048
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /run:noexec
+      - /run/postgresql:mode=1777,noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
+    # Started as root, the entrypoint needs capabilities only to switch to this user.
+    user: postgres
 
 networks:
   postgresql-core4:
