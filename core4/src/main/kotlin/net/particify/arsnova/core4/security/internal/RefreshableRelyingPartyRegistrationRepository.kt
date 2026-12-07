@@ -12,6 +12,7 @@ import net.particify.arsnova.core4.user.sso.ExtendedSaml2RelyingPartyProperties.
 import org.opensaml.security.x509.X509Support
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.core.io.Resource
 import org.springframework.security.converter.RsaKeyConverters
 import org.springframework.security.saml2.core.Saml2X509Credential
@@ -36,9 +37,11 @@ private val logger =
  * repository which is.
  */
 class RefreshableRelyingPartyRegistrationRepository(
-    saml2Properties: ExtendedSaml2RelyingPartyProperties
+    saml2Properties: ExtendedSaml2RelyingPartyProperties,
+    httpClientSettings: HttpClientSettings
 ) : IterableRelyingPartyRegistrationRepository, DisposableBean {
-  private val resolverFactory = Saml2MetadataResolverFactory(saml2Properties.registration)
+  private val resolverFactory =
+      Saml2MetadataResolverFactory(saml2Properties.registration, httpClientSettings)
   private val registrations: Map<String, ResolvedRegistration> =
       saml2Properties.registration
           .map { (id, registration) -> resolve(id, registration) }

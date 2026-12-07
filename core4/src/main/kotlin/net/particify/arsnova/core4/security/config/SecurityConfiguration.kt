@@ -28,6 +28,7 @@ import net.particify.arsnova.core4.user.sso.OidcLoginUserService
 import net.particify.arsnova.core4.user.sso.OidcProperties
 import net.particify.arsnova.core4.user.sso.Saml2ResponseAuthenticationConverter
 import org.slf4j.LoggerFactory
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -64,7 +65,8 @@ class SecurityConfiguration(
     private val challengeJwtAuthenticationFilter: ChallengeJwtAuthenticationFilter,
     private val reusableChallengeAuthenticationFilter: ReusableChallengeAuthenticationFilter,
     private val userAuthorities: UserAuthorities,
-    private val userJwtAuthenticationFilter: UserJwtAuthenticationFilter
+    private val userJwtAuthenticationFilter: UserJwtAuthenticationFilter,
+    private val httpClientSettings: HttpClientSettings
 ) {
   @Bean
   fun filterChain(
@@ -186,7 +188,8 @@ class SecurityConfiguration(
   ) {
     val failureHandler = OidcAuthenticationFailureHandler(oidcProperties.registration.keys)
     http.oauth2Login {
-      it.clientRegistrationRepository(OidcClientRegistrationRepository(oidcProperties))
+      it.clientRegistrationRepository(
+              OidcClientRegistrationRepository(oidcProperties, httpClientSettings))
           .authorizedClientRepository(DiscardingOAuth2AuthorizedClientRepository)
           .userInfoEndpoint { userInfo -> userInfo.oidcUserService(oidcLoginUserService) }
           .successHandler(authenticationSuccessHandler)
@@ -234,5 +237,5 @@ class SecurityConfiguration(
       saml2Properties: ExtendedSaml2RelyingPartyProperties
   ): RelyingPartyRegistrationRepository? =
       if (saml2Properties.registration.isEmpty()) null
-      else RefreshableRelyingPartyRegistrationRepository(saml2Properties)
+      else RefreshableRelyingPartyRegistrationRepository(saml2Properties, httpClientSettings)
 }

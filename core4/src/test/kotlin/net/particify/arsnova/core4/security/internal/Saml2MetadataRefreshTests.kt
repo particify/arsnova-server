@@ -8,9 +8,11 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import java.io.IOException
+import java.net.URI
 import java.security.cert.X509Certificate
 import java.util.UUID
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import net.particify.arsnova.core4.common.withSystemProperties
 import net.particify.arsnova.core4.user.Saml2MetadataValidators
 import net.particify.arsnova.core4.user.Saml2TestIdentityProvider
 import net.particify.arsnova.core4.user.Saml2TestMetadataServer
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -41,6 +44,7 @@ private const val REFRESH_REGISTRATION_ID = "d7c1e2f3-4a5b-4c6d-8e9f-0a1b2c3d4e5
 private const val ROTATION_REGISTRATION_ID = "e8d2f3a4-5b6c-4d7e-9f0a-1b2c3d4e5f60"
 private const val STATUS_OK = 200
 private const val STATUS_SERVER_ERROR = 500
+private const val UNRESOLVABLE_METADATA_URL = "http://idp.invalid/metadata"
 
 private val repositoryLogger =
     LoggerFactory.getLogger(RefreshableRelyingPartyRegistrationRepository::class.java) as Logger
@@ -181,6 +185,26 @@ class Saml2MetadataRefreshTests {
     assertThrows<IOException> { buildRepository("file:/var/empty/core4-missing-metadata.xml") }
   }
 
+  /**
+   * An egress proxy is configured through the JVM's system properties. The metadata host does not
+   * resolve, so the document can only arrive through the proxy. The properties are global, but only
+   * set while the repository is built, and they cannot divert another test's request meanwhile: the
+   * default `http.nonProxyHosts` exempts the loopback addresses every test server listens on.
+   */
+  @Test
+  fun shouldFetchMetadataThroughProxyFromSystemProperties() {
+    val proxy = startServer(Saml2MetadataValidators.NONE)
+    val proxyProperties =
+        mapOf("http.proxyHost" to "localhost", "http.proxyPort" to URI(proxy.url).port.toString())
+    val repository =
+        withSystemProperties(proxyProperties) {
+          buildRepository(UNRESOLVABLE_METADATA_URL).also { repository = it }
+        }
+    Assertions.assertEquals(1, proxy.requestCount)
+    Assertions.assertEquals(
+        setOf(identityProvider.signingCertificate), verificationCertificates(repository))
+  }
+
   /** Each resolver holds a timer which has to be cancelled exactly once. */
   @Test
   fun shouldDestroyIdempotently() {
@@ -203,7 +227,8 @@ class Saml2MetadataRefreshTests {
 
   private fun buildRepository(metadataUri: String) =
       RefreshableRelyingPartyRegistrationRepository(
-          relyingPartyProperties(registrationId, identityProvider, metadataUri))
+          relyingPartyProperties(registrationId, identityProvider, metadataUri),
+          HttpClientSettings.defaults())
 
   private fun startServer(validators: Saml2MetadataValidators): Saml2TestMetadataServer {
     val server = Saml2TestMetadataServer(identityProvider.metadataDocument)

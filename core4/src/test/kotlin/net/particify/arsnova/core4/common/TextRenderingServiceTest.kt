@@ -12,6 +12,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.springframework.aop.framework.ProxyFactory
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.cache.annotation.AnnotationCacheOperationSource
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager
 import org.springframework.cache.interceptor.CacheInterceptor
@@ -41,7 +43,11 @@ class TextRenderingServiceTest {
 
   private fun createService(): TextRenderingService {
     val serviceUrl = URI("http://127.0.0.1:${server.address.port}")
-    val target = TextRenderingService(TextRenderingProperties(true, serviceUrl))
+    val target =
+        TextRenderingService(
+            TextRenderingProperties(true, serviceUrl),
+            ClientHttpRequestFactoryBuilder.detect(),
+            HttpClientSettings.defaults())
     val interceptor =
         CacheInterceptor().apply {
           setCacheOperationSource(AnnotationCacheOperationSource())

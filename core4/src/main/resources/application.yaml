@@ -33,6 +33,11 @@ spring:
       keep-alive: 30s
       path: /graphql/ws
 
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
+
   rabbitmq:
     host: rabbitmq
 

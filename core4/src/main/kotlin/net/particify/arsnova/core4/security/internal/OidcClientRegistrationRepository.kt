@@ -3,15 +3,16 @@
  */
 package net.particify.arsnova.core4.security.internal
 
-import java.net.http.HttpClient
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import net.particify.arsnova.core4.user.sso.OidcProperties
 import org.slf4j.LoggerFactory
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
+import org.springframework.boot.http.client.HttpRedirects
 import org.springframework.core.ParameterizedTypeReference
-import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.client.registration.ClientRegistrations
@@ -22,8 +23,6 @@ import org.springframework.web.client.RestClientException
 private val logger = LoggerFactory.getLogger(OidcClientRegistrationRepository::class.java)
 
 private const val DISCOVERY_PATH = "/.well-known/openid-configuration"
-private const val CONNECT_TIMEOUT_SECONDS = 5L
-private const val READ_TIMEOUT_SECONDS = 10L
 private val DEFAULT_RETRY_DELAY = Duration.ofSeconds(30)
 
 /**
@@ -40,10 +39,11 @@ private val DEFAULT_RETRY_DELAY = Duration.ofSeconds(30)
  */
 class OidcClientRegistrationRepository(
     oidcProperties: OidcProperties,
+    httpClientSettings: HttpClientSettings,
     private val retryDelay: Duration = DEFAULT_RETRY_DELAY,
     private val clock: Clock = Clock.systemUTC()
 ) : ClientRegistrationRepository {
-  private val restClient = discoveryRestClient()
+  private val restClient = discoveryRestClient(httpClientSettings)
   private val registrations: Map<String, LazyRegistration> =
       oidcProperties.registration.entries.associate { (id, registration) ->
         id.toString() to LazyRegistration(id, registration)
@@ -124,15 +124,17 @@ class OidcClientRegistrationRepository(
     return builder.build()
   }
 
-  private fun discoveryRestClient(): RestClient {
-    val httpClient =
-        HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(CONNECT_TIMEOUT_SECONDS))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build()
-    val requestFactory = JdkClientHttpRequestFactory(httpClient)
-    requestFactory.setReadTimeout(Duration.ofSeconds(READ_TIMEOUT_SECONDS))
-    return RestClient.builder().requestFactory(requestFactory).build()
+  /**
+   * Follows redirects whatever the shared settings say, but never from HTTPS to HTTP. That
+   * guarantee comes from the JDK client, which is why it is used rather than the detected Apache
+   * one: Apache's redirect strategy follows such a downgrade, and it would also repeat a request
+   * answered with 429 or 503 on its own, ahead of [retryDelay].
+   */
+  private fun discoveryRestClient(httpClientSettings: HttpClientSettings): RestClient {
+    val settings = httpClientSettings.withRedirects(HttpRedirects.FOLLOW)
+    return RestClient.builder()
+        .requestFactory(ClientHttpRequestFactoryBuilder.jdk().build(settings))
+        .build()
   }
 
   private class LazyRegistration(val id: UUID, val registration: OidcProperties.Registration) {

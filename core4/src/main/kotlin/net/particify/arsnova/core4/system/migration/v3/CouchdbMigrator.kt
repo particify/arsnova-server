@@ -5,11 +5,14 @@ package net.particify.arsnova.core4.system.migration.v3
 
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import org.hibernate.Session
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.stereotype.Component
@@ -22,15 +25,23 @@ import tools.jackson.databind.json.JsonMapper
 const val COUCHDB_RESULT_LIMIT = 200
 const val COUCHDB_PROGRESS_INTERVAL = COUCHDB_RESULT_LIMIT * 5
 
+// CouchDB answers a query on a view whose index is not yet built only once it is, which can take
+// minutes without a byte being sent.
+private val COUCHDB_READ_TIMEOUT = Duration.ofMinutes(10)
+
 @Component
 class CouchdbMigrator(
     @PersistenceContext val entityManager: EntityManager,
     private val properties: MigrationProperties,
+    requestFactoryBuilder: ClientHttpRequestFactoryBuilder<*>,
+    httpClientSettings: HttpClientSettings,
 ) {
   val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
   val couchdbClient: RestClient =
       RestClient.builder()
+          .requestFactory(
+              requestFactoryBuilder.build(httpClientSettings.withReadTimeout(COUCHDB_READ_TIMEOUT)))
           .baseUrl(properties.couchdb.url)
           .defaultHeaders {
             it.setBasicAuth(properties.couchdb.username, properties.couchdb.password)

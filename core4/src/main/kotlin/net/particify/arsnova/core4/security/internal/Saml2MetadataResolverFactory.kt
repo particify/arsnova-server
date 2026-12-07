@@ -15,9 +15,7 @@ import net.particify.arsnova.core4.user.sso.ExtendedSaml2RelyingPartyProperties.
 import net.shibboleth.shared.component.DestructableComponent
 import net.shibboleth.shared.resolver.ResolverException
 import net.shibboleth.shared.resource.Resource as MetadataResource
-import org.apache.hc.client5.http.config.RequestConfig
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
-import org.apache.hc.client5.http.impl.classic.HttpClients
 import org.apache.hc.core5.util.Timeout
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport
 import org.opensaml.saml.metadata.resolver.MetadataResolver
@@ -36,6 +34,8 @@ import org.opensaml.security.x509.X509Support
 import org.opensaml.xmlsec.config.impl.DefaultSecurityConfigurationBootstrap
 import org.opensaml.xmlsec.signature.support.impl.ExplicitKeySignatureTrustEngine
 import org.slf4j.LoggerFactory
+import org.springframework.boot.http.client.HttpClientSettings
+import org.springframework.boot.http.client.HttpComponentsHttpClientBuilder
 import org.springframework.core.io.DefaultResourceLoader
 import org.springframework.core.io.Resource
 import org.springframework.security.saml2.core.OpenSamlInitializationService
@@ -61,7 +61,10 @@ private val logger = LoggerFactory.getLogger(Saml2MetadataResolverFactory::class
  * issues a conditional request and re-fetches unconditionally when the server offered no validator
  * to condition it on.
  */
-class Saml2MetadataResolverFactory(registrations: Map<UUID, ExtendedRegistration>) {
+class Saml2MetadataResolverFactory(
+    registrations: Map<UUID, ExtendedRegistration>,
+    httpClientSettings: HttpClientSettings
+) {
   private val resourceLoader = DefaultResourceLoader()
   private val resolvers = mutableListOf<MetadataResolver>()
   private val sharedHttpClient: CloseableHttpClient?
@@ -73,7 +76,7 @@ class Saml2MetadataResolverFactory(registrations: Map<UUID, ExtendedRegistration
     OpenSamlInitializationService.initialize()
     sharedHttpClient =
         if (registrations.values.any { isHttpLocation(it.assertingparty.metadataUri) }) {
-          createHttpClient()
+          createHttpClient(httpClientSettings)
         } else {
           null
         }
@@ -235,16 +238,16 @@ class Saml2MetadataResolverFactory(registrations: Map<UUID, ExtendedRegistration
         }
   }
 
-  private fun createHttpClient(): CloseableHttpClient {
-    val requestConfig =
-        RequestConfig.custom()
-            .setConnectionRequestTimeout(Timeout.ofSeconds(HTTP_TIMEOUT_SECONDS))
-            // Without a response timeout an unresponsive identity provider holds the refresh
-            // timer's thread indefinitely.
-            .setResponseTimeout(Timeout.ofSeconds(HTTP_TIMEOUT_SECONDS))
-            .build()
-    return HttpClients.custom().setDefaultRequestConfig(requestConfig).build()
-  }
+  /**
+   * The shared settings carry the network timeouts. The wait for a pooled connection is not among
+   * them, so it is bounded here.
+   */
+  private fun createHttpClient(httpClientSettings: HttpClientSettings): CloseableHttpClient =
+      HttpComponentsHttpClientBuilder()
+          .withDefaultRequestConfigCustomizer {
+            it.setConnectionRequestTimeout(Timeout.ofSeconds(HTTP_TIMEOUT_SECONDS))
+          }
+          .build(httpClientSettings)
 
   private fun isHttpLocation(location: String?) =
       location != null && (location.startsWith("http://") || location.startsWith("https://"))

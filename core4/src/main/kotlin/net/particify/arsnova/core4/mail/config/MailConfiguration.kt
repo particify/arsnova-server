@@ -4,6 +4,7 @@
 package net.particify.arsnova.core4.mail.config
 
 import net.particify.arsnova.common.util.YamlPropertiesLoader
+import net.particify.arsnova.core4.common.selectTunnelProxy
 import org.springframework.context.ApplicationContext
 import org.springframework.context.MessageSource
 import org.springframework.context.annotation.Bean
@@ -15,6 +16,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver
 import org.thymeleaf.templatemode.TemplateMode
 
+private const val SMTP_PORT = 25
 private const val SMTPS_PORT = 465
 
 @Configuration
@@ -22,11 +24,16 @@ class MailConfiguration {
   @Bean
   fun mailSender(mailProperties: MailProperties): JavaMailSenderImpl {
     val mailSender = JavaMailSenderImpl()
-    applyTls(mailSender, mailProperties)
+    val tls =
+        mailProperties.tls
+            ?: if (mailProperties.port == SMTPS_PORT) MailProperties.Tls.IMPLICIT
+            else MailProperties.Tls.STARTTLS
+    applyTls(mailSender, tls)
     mailSender.host = mailProperties.host
     if (mailProperties.port > 0) {
       mailSender.port = mailProperties.port
     }
+    mailProperties.host?.let { configureProxy(mailSender, tls == MailProperties.Tls.IMPLICIT, it) }
     if (!mailProperties.username.isNullOrEmpty() && !mailProperties.password.isNullOrEmpty()) {
       mailSender.username = mailProperties.username
       mailSender.password = mailProperties.password
@@ -36,11 +43,7 @@ class MailConfiguration {
     return mailSender
   }
 
-  private fun applyTls(mailSender: JavaMailSenderImpl, mailProperties: MailProperties) {
-    val tls =
-        mailProperties.tls
-            ?: if (mailProperties.port == SMTPS_PORT) MailProperties.Tls.IMPLICIT
-            else MailProperties.Tls.STARTTLS
+  private fun applyTls(mailSender: JavaMailSenderImpl, tls: MailProperties.Tls) {
     when (tls) {
       MailProperties.Tls.IMPLICIT ->
           mailSender.javaMailProperties.setProperty("mail.transport.protocol", "smtps")
@@ -52,6 +55,16 @@ class MailConfiguration {
       }
       MailProperties.Tls.NONE -> {}
     }
+  }
+
+  /** Jakarta Mail opens a CONNECT tunnel itself once a proxy is set for the protocol in use. */
+  private fun configureProxy(mailSender: JavaMailSenderImpl, implicitTls: Boolean, host: String) {
+    val protocol = if (implicitTls) "smtps" else "smtp"
+    val port =
+        if (mailSender.port > 0) mailSender.port else if (implicitTls) SMTPS_PORT else SMTP_PORT
+    val proxy = selectTunnelProxy(host, port) ?: return
+    mailSender.javaMailProperties.setProperty("mail.$protocol.proxy.host", proxy.hostString)
+    mailSender.javaMailProperties.setProperty("mail.$protocol.proxy.port", proxy.port.toString())
   }
 
   fun textTemplateResolver(applicationContext: ApplicationContext): SpringResourceTemplateResolver {

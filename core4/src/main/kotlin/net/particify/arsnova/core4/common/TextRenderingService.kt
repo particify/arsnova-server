@@ -6,6 +6,8 @@ package net.particify.arsnova.core4.common
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
@@ -18,13 +20,18 @@ const val RENDERED_TEXTS_CACHE = "rendered-texts"
  * text and the options, so it is cached by those, and a failed rendering is not cached.
  */
 @Service
-class TextRenderingService(properties: TextRenderingProperties) {
+class TextRenderingService(
+    properties: TextRenderingProperties,
+    requestFactoryBuilder: ClientHttpRequestFactoryBuilder<*>,
+    httpClientSettings: HttpClientSettings
+) {
   companion object {
     val logger: Logger = LoggerFactory.getLogger(this::class.java)
   }
 
   private val client =
       RestClient.builder()
+          .requestFactory(requestFactoryBuilder.build(httpClientSettings))
           .baseUrl(properties.serviceUrl)
           .defaultHeaders {
             it.accept = listOf(MediaType.APPLICATION_JSON)
