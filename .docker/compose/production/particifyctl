@@ -344,7 +344,163 @@ check_egress_applied() {
   fi
 }
 
+# Earlier releases kept the settings in .env, a symlink, which local.env takes over. local.env, .env
+# and .compose.yaml all carry the secrets, so each is restricted before the first one is written to
+# it rather than after.
+init_local_env() {
+  if [ ! -f local.env ]; then
+    echo "# Custom environment configuration overrides" > local.env
+    if [ -L .env ]; then
+      cat .env >> local.env
+      rm .env
+    fi
+  fi
+  chmod 600 local.env
+}
+
+# Checks a value given as option against a pattern, or asks for it on the terminal until it matches.
+# Fails without a terminal, naming the option which provides the value.
+ask() {
+  local option=$1 value=$2 prompt=$3 pattern=$4 example=$5 given
+  [ -n "$value" ] && given=true || given=false
+  while true; do
+    if [ -z "$value" ]; then
+      if [ ! -t 0 ]; then
+        echo "ERROR: $option is required when there is no terminal to ask on." >&2
+        return 1
+      fi
+      read -r -p "$prompt, such as $example: " value || return 1
+      [ -n "$value" ] || continue
+    fi
+    if echo "$value" | grep -Eq "$pattern"; then
+      echo "$value"
+      return 0
+    fi
+    echo "ERROR: $value is not like $example." >&2
+    if $given; then
+      return 1
+    fi
+    value=""
+  done
+}
+
+# A double-quoted YAML scalar: only the backslash and the quote need escaping. $() rather than
+# backticks, which would consume the backslashes of the sed expression.
+yaml_string() {
+  printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"
+}
+
+# A yes or no as true or false; without a terminal or an answer, the default.
+confirm() {
+  local prompt=$1 default=$2 value
+  if [ ! -t 0 ]; then
+    echo $default
+    return 0
+  fi
+  while true; do
+    if $default; then
+      read -r -p "$prompt [Y/n]: " value || return 1
+    else
+      read -r -p "$prompt [y/N]: " value || return 1
+    fi
+    case $value in
+      "") echo $default; return 0 ;;
+      [Yy]|[Yy][Ee][Ss]) echo true; return 0 ;;
+      [Nn]|[Nn][Oo]) echo false; return 0 ;;
+    esac
+    echo "Answer y or n." >&2
+  done
+}
+
+# Asks for what a new installation needs and no default can stand in for: the address it is
+# reached at, and for local accounts, which rely on mail, the mail server and sender. It fills in
+# only what is missing, so running it again changes nothing.
+setup() {
+  local url="" mail_host="" sender_address="" local_accounts="" host mail_port=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --no-local-accounts) local_accounts=false; shift; continue ;;
+      --url) url=$2 ;;
+      --mail-host) mail_host=$2 ;;
+      --mail-sender-address) sender_address=$2 ;;
+      *) echo "ERROR: unknown option $1" >&2; return 1 ;;
+    esac
+    shift 2 || { echo "ERROR: $1 needs a value." >&2; return 1; }
+  done
+  init_local_env
+  local need_hostname=false need_jwt_domain=false need_core4_config=false
+  grep -q '^ARSNOVA_HOSTNAME=' local.env || need_hostname=true
+  [ -n "`read_env JWT_DOMAIN`" ] || need_jwt_domain=true
+  if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
+    need_core4_config=true
+  fi
+  if ! $need_hostname && ! $need_jwt_domain && ! $need_core4_config; then
+    echo "Nothing to set up: local.env and $CORE4_CONFIG_DIR/application.yaml are in place."
+    return 0
+  fi
+  url=`ask --url "$url" "Address the installation is reached at" \
+    '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' https://example.org` || return 1
+  url=${url%/}
+  host=`echo "$url" | sed -E 's%^https?://([A-Za-z0-9.-]+).*%\1%'`
+  if $need_core4_config; then
+    if [ -z "$local_accounts" ]; then
+      local_accounts=`confirm "Enable local accounts, which need a mail server?" true` || return 1
+    fi
+    # Without local accounts, mail is optional, but core4 refuses a host without a sender and the
+    # reverse.
+    if $local_accounts || [ -n "$mail_host$sender_address" ]; then
+      mail_host=`ask --mail-host "$mail_host" "Mail server" '^[A-Za-z0-9.-]+(:[0-9]+)?$' \
+        smtp.example.org:587` || return 1
+      case $mail_host in
+        *:*) mail_port=${mail_host##*:}; mail_host=${mail_host%:*} ;;
+      esac
+      sender_address=`ask --mail-sender-address "$sender_address" "Sender address of its mails" \
+        '^.+@.+$' noreply@example.org` || return 1
+    fi
+  fi
+  if $need_hostname; then
+    echo "ARSNOVA_HOSTNAME=$host" >> local.env
+    echo "Set ARSNOVA_HOSTNAME in local.env."
+  fi
+  # The issuer of every token the services issue: changing it later invalidates them all.
+  if $need_jwt_domain; then
+    echo "JWT_DOMAIN=$host" >> local.env
+    echo "Set JWT_DOMAIN in local.env."
+  fi
+  if $need_core4_config; then
+    mkdir -p "$CORE4_CONFIG_DIR"
+    {
+      if [ -n "$mail_host" ]; then
+        echo "mail:"
+        echo "  host: $(yaml_string "$mail_host")"
+        [ -z "$mail_port" ] || echo "  port: $mail_port"
+        echo "  sender-address: $(yaml_string "$sender_address")"
+      fi
+      if ! $local_accounts; then
+        echo "security:"
+        echo "  local-account:"
+        echo "    enabled: false"
+      fi
+      echo "service:"
+      echo "  root-url: $(yaml_string "$url")"
+    } > "$CORE4_CONFIG_DIR/application.yaml"
+    chmod 644 "$CORE4_CONFIG_DIR/application.yaml"
+    echo "Wrote $CORE4_CONFIG_DIR/application.yaml."
+    if [ -n "$mail_host" ]; then
+      echo "Add mail.username and mail.password there if the mail server requires a login."
+    fi
+    if ! $local_accounts; then
+      echo "Local accounts are disabled. Configure an SSO login, or no one can create rooms."
+    fi
+  fi
+}
+
 case $COMMAND in
+  setup)
+    shift 1
+    setup "$@" || exit $?
+    $0 update-config
+    ;;
   update|u)
     echo Updating Git repository...
     git pull
@@ -357,16 +513,7 @@ case $COMMAND in
     ;;
   update-config)
     echo Updating configuration for Docker Compose...
-    if [ ! -f local.env ]; then
-      echo "# Custom environment configuration overrides" > local.env
-      if [ -L .env ]; then
-        cat .env >> local.env
-        rm .env
-      fi
-    fi
-    # local.env, .env and .compose.yaml all carry the secrets, so each is restricted before the
-    # first one is written to it rather than after.
-    chmod 600 local.env
+    init_local_env
     # apisix.yaml inlines the TLS private keys and has to stay readable for the gateway's own user
     # inside its container, so it is the directory which keeps the host's other users out.
     if ! chmod 700 .; then
@@ -393,11 +540,18 @@ case $COMMAND in
     mkdir -p "$CORE_CONFIG_DIR" "$CORE4_CONFIG_DIR"
     check_config_readable "$CORE_CONFIG_DIR"
     check_config_readable "$CORE4_CONFIG_DIR"
+    # Without either, the services start but fail later: no login succeeds without a token issuer,
+    # and core4 exits at startup without its required settings.
+    if [ -z "`read_env JWT_DOMAIN`" ]; then
+      echo "ERROR: JWT_DOMAIN is not set. Run \"$0 setup\" to set it." >&2
+      exit 1
+    fi
     if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
-      echo "WARNING: $CORE4_CONFIG_DIR/application.yaml does not exist."
-      echo "         core4 requires service.root-url, and mail.host and mail.sender-address while"
-      echo "         local accounts are enabled, none of which an environment variable provides."
-      echo "         See docs/admin/upgrading-to-v4.adoc."
+      echo "ERROR: $CORE4_CONFIG_DIR/application.yaml does not exist." >&2
+      echo "       core4 requires service.root-url, and mail.host and mail.sender-address while" >&2
+      echo "       local accounts are enabled." >&2
+      echo "       Run \"$0 setup\" to create it." >&2
+      exit 1
     fi
     # LEGACY_POSTGRESQL_TAG is the only variable an image reference needs which no shipped env file
     # defines. Unset, it renders the legacy databases as the bare name postgres:, which Docker
@@ -815,6 +969,7 @@ $response_headers"
     ;;
   *)
     echo Usage:
+    echo "    $0 setup               Ask for the settings a new installation needs, then update-config"
     echo "    $0 update              Update Git repositories, Docker Compose configuration and Docker images"
     echo "    $0 update-config       Update the configuration for Docker Compose"
     echo "    $0 update-gateway      Generate the gateway configuration from ./tls and the environment"
