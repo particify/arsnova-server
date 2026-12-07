@@ -86,6 +86,30 @@ and every other endpoint requires `ADMIN`.
 They are not blocked at the gateway, so that monitoring can use them from outside with the
 `OBSERVABILITY` role.
 
+=== Request size
+
+The services set no limit on the size of a request body of their own,
+apart from core4's limit for uploads, so the gateway limits it.
+Its default of 256 KB leaves room for a SAML response with many attributes.
+GraphQL requests are limited to 64 KB, twice the largest content a single mutation can carry,
+and the import of contents from a file to 1 MB, enough for about a hundred contents.
+
+=== Response headers
+
+Every response carries `X-Content-Type-Options: nosniff`,
+so a browser does not run something served as data as a script or a stylesheet.
+
+Wherever the public scheme is HTTPS, every response also carries
+`Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+The services send the same header themselves,
+and browsers honor it on the responses to the web client's API requests as well,
+so the gateway mainly makes it consistent across all responses.
+`includeSubDomains` covers the hosts below the installation's own hostname only,
+not other hosts of the same domain, unless the installation runs on the domain itself.
+
+`Referrer-Policy` is not set, because current browsers already default to
+`strict-origin-when-cross-origin`.
+
 === Secrets
 
 `JWT_SECRET` and `CHALLENGE_SECRET` are generated for each installation rather than shipped,

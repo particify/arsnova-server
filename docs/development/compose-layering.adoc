@@ -91,10 +91,23 @@ except for the files `particifyctl` generates.
 How the Compose setup implements link:security.adoc[]:
 
 * Only the gateway publishes ports, on `PORT` and `HTTPS_PORT`.
+  Both may carry the address to publish on, in Docker's own `address:port` syntax,
+  which keeps the default of publishing on IPv4 and IPv6 alike;
+  a separate address variable would need `${VAR:+...}`, which podman-compose does not support.
   A shared or production file publishes nothing else;
   ports for development tools are published in `devcontainer.*` files only.
 * `particifyctl` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env`
-  when they are absent, and restricts `.env` and `local.env`, which hold them, to their owner.
+  when they are absent, and restricts `local.env`, `.env` and `.compose.yaml`,
+  which hold the secrets, to their owner.
+  It also restricts the installation directory to its owner,
+  because `apisix.yaml` inlines the TLS private keys but has to stay readable for the gateway's
+  own user inside its container.
+  The container sees only the mounted files, so the directory's mode does not affect it.
+* Every production service runs with `no-new-privileges`,
+  set in the `production.*` files because the development containers rely on `sudo`.
+* Logging is left to the engine's configuration:
+  a `logging` setting in a compose file would override a driver an operator chose for the whole
+  host, and Podman does not support Docker's `local` driver.
 * The gateway's configuration is generated from `provided/` by `particifyctl update-gateway`,
   and APISIX runs as a data plane reading it as a file, without an administration API.
 * Services which only the migration of a version 3 installation needs are behind the `v3-migration`

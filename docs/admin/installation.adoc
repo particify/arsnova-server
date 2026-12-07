@@ -49,10 +49,20 @@ update; override the setting in `local.env` or `local.compose.yaml` instead.
 `particifyctl` additionally writes `.env`, `.compose.yaml`, `.version`, `apisix.yaml` and
 `apisix-config.yaml`, which are generated and should not be edited either.
 
+`local.env`, `.env` and `.compose.yaml` hold the secrets, so `particifyctl` makes them readable by
+their owner only.
+`apisix.yaml` holds the TLS private keys but has to stay readable for the gateway's own user,
+so `particifyctl` restricts the directory itself to its owner instead.
+Run `particifyctl` as the user owning the directory, or as root.
+
 === Running
 
 . Run `./particifyctl run`. Append `-d` to run in detached mode for production.
 . Run `./particifyctl compose down` stop and remove the containers.
+
+The release leaves the logging of the containers to the engine's configuration.
+Docker's default `json-file` driver does not rotate its logs, so configure rotation there,
+for example with `log-opts` in Docker's `daemon.json`, or the logs grow until the disk is full.
 
 === Configuration
 
@@ -61,8 +71,8 @@ To persist the configuration, add those variable assignments to `local.env` (one
 
 |=======
 |Variable |Default value |Description
-|PORT |80 |Port on which the gateway serves HTTP
-|HTTPS_PORT |443 |Port on which the gateway serves HTTPS, or on which a front proxy does with `EXTERNAL_TLS`
+|PORT |80 |Port on which the gateway serves HTTP, optionally prefixed with the address to publish it on, as in `127.0.0.1:8080`
+|HTTPS_PORT |443 |Port on which the gateway serves HTTPS, or on which a front proxy does with `EXTERNAL_TLS`; optionally prefixed with an address like `PORT`
 |EXTERNAL_TLS |false |Set to `true` where something in front of the gateway terminates TLS
 |JWT_SECRET |generated |Encryption token for authentication, shared by every service; generated into `local.env` when it is unset
 |CHALLENGE_SECRET |generated |Token for the registration challenge, generated into `local.env` when it is unset

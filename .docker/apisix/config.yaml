@@ -15,3 +15,9 @@ plugin_attr:
     # the one a client reached. 443 makes it emit a target without a port at all, so an installation
     # publishing HTTPS elsewhere needs whatever fronts the gateway to handle the redirect.
     https_port: 443
+
+nginx_config:
+  http:
+    # APISIX sets no limit at all. This one leaves room for a SAML response with many attributes;
+    # the routes which need less or more set their own with client-control.
+    client_max_body_size: 256k

@@ -94,6 +94,16 @@ case $COMMAND in
         rm .env
       fi
     fi
+    # local.env, .env and .compose.yaml all carry the secrets, so each is restricted before the
+    # first one is written to it rather than after.
+    chmod 600 local.env
+    # apisix.yaml inlines the TLS private keys and has to stay readable for the gateway's own user
+    # inside its container, so it is the directory which keeps the host's other users out.
+    if ! chmod 700 .; then
+      echo "ERROR: the installation directory cannot be restricted to its owner." >&2
+      echo "       Run this as the user owning it, or as root." >&2
+      exit 1
+    fi
     # Both are required and neither has a shipped default, so without this a new installation
     # starts no services at all. Changing JWT_SECRET invalidates every token the services have
     # issued, which is why it is generated only when there is none rather than rotated.
@@ -103,6 +113,7 @@ case $COMMAND in
       echo -e "# Custom Docker Compose configuration overrides\nservices: {}" > local.compose.yaml
     fi
     echo "# GENERATED - DO NOT EDIT - RUN $0 $1 TO UPDATE" > .env
+    chmod 600 .env
     cat $ENV_FILES "$PROVIDED_DIR/production.env" local.env \
       | grep -v ^# | tac | awk -F "=" '!a[$1]++' | tac >> .env
     # Create the bind sources as the invoking user; the engine would create them root-owned.
@@ -147,6 +158,7 @@ case $COMMAND in
       $0 update-gateway
     fi
     echo "# GENERATED - DO NOT EDIT - RUN $0 $1 TO UPDATE" > .compose.yaml
+    chmod 600 .compose.yaml
     docker compose --project-directory . \
       $COMPOSE_FILE_ARGS \
       -f local.compose.yaml \
@@ -154,8 +166,6 @@ case $COMMAND in
     if [ ! -f .version ]; then
       echo "$CONFIG_VERSION" > .version
     fi
-    # .env carries JWT_SECRET, so it must not be left at the ambient umask.
-    chmod 600 .env local.env
     ;;
   update-gateway)
     # Everything the gateway needs beyond its shipped routes is generated into apisix.yaml:
@@ -304,6 +314,8 @@ ${alias_hosts}    priority: 100
       public_port=`read_env PORT`
       public_port=${public_port:-80}
     fi
+    # Either may name the address to publish on as well, as in 127.0.0.1:8080.
+    public_port=${public_port##*:}
     global_plugins="$global_plugins      proxy-rewrite:
         headers:
           set:
@@ -314,16 +326,24 @@ ${alias_hosts}    priority: 100
       global_plugins="$global_plugins            X-Forwarded-Proto: \"https\"
 "
     fi
+    response_headers="            X-Content-Type-Options: nosniff
+"
+    if [ -n "$keys" ] || [ -n "$external_tls" ]; then
+      # The services send the same value; this extends it to the web client's responses.
+      response_headers="$response_headers            Strict-Transport-Security: \"max-age=31536000; includeSubDomains\"
+"
+    fi
     if [ -n "$csp_frame_ancestors" ]; then
       # The header goes on every response rather than only on the documents which can be framed.
       # An installation embedding the application in an LMS has to list the LMS origins here, or
       # the launch is blocked.
-      global_plugins="$global_plugins      response-rewrite:
-        headers:
-          set:
-            Content-Security-Policy: \"frame-ancestors $csp_frame_ancestors\"
+      response_headers="$response_headers            Content-Security-Policy: \"frame-ancestors $csp_frame_ancestors\"
 "
     fi
+    global_plugins="$global_plugins      response-rewrite:
+        headers:
+          set:
+$response_headers"
 
     # A truncated file takes down all routing rather than just TLS, so build it aside first.
     {
@@ -375,6 +395,9 @@ ${alias_hosts}    priority: 100
     # replacing the file would leave APISIX reading the old one and never reloading.
     cat apisix.yaml.new > apisix.yaml
     rm -f apisix.yaml.new
+    # The gateway reads it as a user of its own, and a file created under a restrictive umask would
+    # shut it out. The installation directory keeps the host's other users away from the keys.
+    chmod 644 apisix.yaml
 
     # config.yaml carries settings which depend on the installation rather than on the release,
     # so it is generated from the shipped one rather than mounted directly.
@@ -432,6 +455,7 @@ ${alias_hosts}    priority: 100
     # In place for the same reason apisix.yaml is: the bind mount pins the inode either way.
     cat apisix-config.yaml.new > apisix-config.yaml
     rm -f apisix-config.yaml.new
+    chmod 644 apisix-config.yaml
     if [ -n "$external_tls" ]; then
       echo "Serving plain HTTP, reporting requests to the services as HTTPS on port $public_port."
       echo "Whatever terminates TLS has to redirect plaintext requests itself."

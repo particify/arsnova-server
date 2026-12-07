@@ -9,16 +9,24 @@ services:
   arsnova-server-authz:
     profiles:
       - v3-migration
+    security_opt:
+      - no-new-privileges:true
   arsnova-server-comments:
     profiles:
       - v3-migration
+    security_opt:
+      - no-new-privileges:true
   postgresql-authz:
     # Pinned by the operator to the version the legacy volume actually holds, rather than by the
     # digest the shipped configuration uses for a database created fresh.
     image: postgres:$LEGACY_POSTGRESQL_TAG
     profiles:
       - v3-migration
+    security_opt:
+      - no-new-privileges:true
   postgresql-comments:
     image: postgres:$LEGACY_POSTGRESQL_TAG
     profiles:
       - v3-migration
+    security_opt:
+      - no-new-privileges:true
