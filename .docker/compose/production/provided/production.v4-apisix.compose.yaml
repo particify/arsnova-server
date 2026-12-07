@@ -1,5 +1,8 @@
 services:
   apisix:
+    networks:
+      - services
+      - uplink
     restart: $RESTART_MODE
     security_opt:
       - no-new-privileges:true

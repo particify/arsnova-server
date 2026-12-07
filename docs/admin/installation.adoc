@@ -232,6 +232,24 @@ If you need to override the default Docker Compose configuration, you can add yo
 The local configuration takes precedence over the other `*.compose.yaml` files a release provides.
 We recommend that you only use the `local.*` files to adjust the configuration, so you do not need to manually merge changes when updating.
 
+The services are separated into networks, so a container you add reaches only the networks you
+attach it to.
+Each database and the message broker has an internal network named after its service --
+`postgresql-core4`, `couchdb` and `rabbitmq` -- and the gateway and the services share `services`.
+A backup container for core4's database, for example, joins `postgresql-core4`:
+
+[source,yaml]
+----
+services:
+  backup:
+    networks:
+      - postgresql-core4
+----
+
+Only `uplink` has a route out of the installation, so a container which needs one,
+such as a backup sent off-site, joins it as well.
+A container which names no network joins Compose's `default`, which has none.
+
 == Upgrading from version 3
 
 See link:upgrading-to-v4.adoc[].

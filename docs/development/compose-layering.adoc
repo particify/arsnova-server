@@ -105,6 +105,18 @@ How the Compose setup implements link:security.adoc[]:
   The container sees only the mounted files, so the directory's mode does not affect it.
 * Every production service runs with `no-new-privileges`,
   set in the `production.*` files because the development containers rely on `sudo`.
+* The production files separate the networks link:security.adoc#network-separation[as required].
+  Each backing service has an internal network named after it, shared only with its users,
+  and the gateway, the web client and the services reach each other on the internal `services`
+  network.
+  Only the gateway and core4 also join `uplink`, the one network with a route out.
+  While `COMPOSE_PROFILES` names `v3-migration`, `particifyctl` adds
+  `production.v3-migration-core4.compose.yaml`, which attaches core4 to `couchdb` and
+  `v3-migration`.
+  The development environment keeps a single network, which keeps it easy to debug and to capture
+  traffic in.
+  `default`, which Compose puts every service on that names no network, is internal,
+  so a service added without networks gets no route out.
 * Logging is left to the engine's configuration:
   a `logging` setting in a compose file would override a driver an operator chose for the whole
   host, and Podman does not support Docker's `local` driver.

@@ -59,6 +59,13 @@ read_env() {
     | grep "^$1=" | tail -n 1 | cut -d = -f 2-
 }
 
+# core4 reaches the version 3 data only while it is migrating it.
+case ",`read_env COMPOSE_PROFILES`," in
+  *,v3-migration,*)
+    COMPOSE_FILE_ARGS="$COMPOSE_FILE_ARGS -f $PROVIDED_DIR/production.v3-migration-core4.compose.yaml"
+    ;;
+esac
+
 # 32 random bytes as 43 characters, with + / = mapped away so the value needs no quoting wherever
 # it is read.
 generate_secret() {
