@@ -1,0 +1,102 @@
+= Docker Compose layering
+
+One set of service definitions serves two environments:
+the development environment run by `pdk` and production installations run by `particifyctl`.
+This document describes how the configuration is split between them and how it is merged,
+which decides where a new setting belongs.
+
+== Files
+
+`.docker/compose/services/`::
+The definitions both environments share: the pinned images, the dependency containers,
+and everything neither environment overrides.
+Each name has a `<name>.compose.yaml` and optionally a `<name>.env`.
+`.docker/compose/production/`::
+Mirrors the root of a production installation.
+It holds `particifyctl`, and in `provided/` everything a release ships:
+a `config-list`, `production.env`, a `production.<name>.compose.yaml` for each listed name,
+and symlinks to the shared definitions and to the configuration files of the dependencies.
+`.docker/compose/development/`::
+Holds `pdk`, a `config-list`, a `<name>.env` and `devcontainer.<name>.compose.yaml` for listed names
+where needed, and `devcontainer.env`.
+`local.env` and `local.compose.yaml`::
+The overrides of one installation or one developer, loaded last.
+They are never part of the repository or of a release.
+
+== Loading
+
+`pdk` loads, for each name in the development `config-list`,
+the shared `<name>.env` and `<name>.compose.yaml`,
+then the development `<name>.env` and `devcontainer.<name>.compose.yaml`.
+A second configuration directory, set with `ADDITIONAL_COMPOSE_DIR`, is loaded the same way,
+in this order: shared files of this repository, shared files of the second directory,
+development files of this repository, development files of the second directory.
+A file is added only if it exists, so a misnamed file is skipped silently and leaves a service
+without an `image`.
+`./pdk compose config` shows the merged result and is the way to verify a change.
+`pdk` never loads a `production.*` file.
+
+`particifyctl` loads, for each name in `provided/config-list`,
+`<name>.env` and `<name>.compose.yaml`, then `production.<name>.compose.yaml` for each name,
+and finally `local.compose.yaml`.
+It adds the production overlay of every listed name without checking whether it exists,
+so each listed name needs one, even if it is empty.
+`update-config` merges the env files, `production.env` and `local.env` into `.env`
+and renders the merged configuration into `.compose.yaml`, which `run` starts.
+
+== Merge rules
+
+* `ports` are merged by union, so a published port cannot be removed or changed by an overlay.
+  It has to be parameterised in the file which declares it,
+  which is why `PORT` and `HTTPS_PORT` live in `v4-apisix.compose.yaml`.
+* A volume mounted at the same target is replaced by the later file.
+* Env files are merged with the last definition winning.
+  The development `base.env` is loaded after the shared one and blanks every `*_TAG` variable,
+  because `pdk` selects development images only for an empty tag.
+  A tag added to the shared `base.env` therefore needs a blank line in the development one.
+* `!override` and `!reset` replace or remove a value instead of merging it.
+  Both are available from Docker Compose 2.24.4 on.
+
+== Project directory
+
+Docker Compose resolves a relative bind source against the project directory.
+That is the repository root under `pdk` and the installation root under `particifyctl`,
+which pins it with `--project-directory .`,
+because Compose would otherwise take the directory of the first file, inside `provided/`.
+A path to a configuration file therefore cannot be shared:
+the gateway's configuration mounts live in `production.v4-apisix.compose.yaml` and
+`development/devcontainer.v4-apisix.compose.yaml`.
+`$ROOT_DIR` is set by `pdk` only and can be used in development files only.
+
+== Where a setting belongs
+
+* Something no overlay can change, such as a published port,
+  or something both environments have to agree on, such as a pinned image:
+  the shared file.
+* A path or a value which differs between the environments: that environment's file.
+* Something the development environment must not see: a `production.*` file.
+* Something specific to one installation: `local.env` or `local.compose.yaml`.
+  An operator never edits `provided/`, which the next release replaces.
+
+== Releases
+
+A release ships the production directory on its own, so nothing in it may name a path outside of it.
+Shared files are reached through committed symlinks,
+which `package-production` dereferences when it builds the archive.
+It also checks that every relative bind source in a packaged compose file exists in the archive,
+except for the files `particifyctl` generates.
+
+== Security
+
+How the Compose setup implements link:security.adoc[]:
+
+* Only the gateway publishes ports, on `PORT` and `HTTPS_PORT`.
+  A shared or production file publishes nothing else;
+  ports for development tools are published in `devcontainer.*` files only.
+* `particifyctl` generates `JWT_SECRET` and `CHALLENGE_SECRET` into `local.env`
+  when they are absent, and restricts `.env` and `local.env`, which hold them, to their owner.
+* The gateway's configuration is generated from `provided/` by `particifyctl update-gateway`,
+  and APISIX runs as a data plane reading it as a file, without an administration API.
+* Services which only the migration of a version 3 installation needs are behind the `v3-migration`
+  profile in `production.v3-migration.compose.yaml`,
+  so an installation which does not migrate does not run them at all.

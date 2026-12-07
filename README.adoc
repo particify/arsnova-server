@@ -49,3 +49,9 @@ We offer https://particify.de/arsnova/dienstleistungen[support services around A
 * installation and integration
 * updates and data migration
 * customization
+
+
+== Security
+
+To report a vulnerability, see link:SECURITY.adoc[].
+The security model is described in link:docs/development/security.adoc[].
