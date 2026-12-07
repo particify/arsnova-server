@@ -1,0 +1,42 @@
+# Added by particifyctl only while EGRESS_PROXY is set and no migration runs, in place of
+# production.direct-egress-core4.compose.yaml: core4 stays off uplink and reaches hosts
+# outside the installation only through egress-proxy, which update-config configures from
+# EGRESS_PROXY and EGRESS_ALLOWED_HOSTS into egress-proxy.yaml.
+# All of core4's networks are internal, and on those the container engine resolves no external
+# names either.
+services:
+  arsnova-server-core4:
+    depends_on:
+      - egress-proxy
+    environment:
+      # core4's clients, for mail and LDAP as well as HTTP, take the proxy from the JVM's system
+      # properties. The services core4 calls within the installation have to bypass it.
+      JDK_JAVA_OPTIONS: >-
+        -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=3128
+        -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=3128
+        -Dhttp.nonProxyHosts=arsnova-server-formatting
+    networks:
+      - egress
+  egress-proxy:
+    image: envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
+    cap_drop:
+      - ALL
+    networks:
+      - egress
+      - uplink
+    pids_limit: 2048
+    read_only: true
+    restart: $RESTART_MODE
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${DEPLOYMENT_ROOT}/provided/seccomp.json
+    tmpfs:
+      - /run:noexec
+      - /tmp:noexec
+      - /var/tmp:noexec
+    volumes:
+      - ./egress-proxy.yaml:/etc/envoy/envoy.yaml:ro
+
+networks:
+  egress:
+    internal: true

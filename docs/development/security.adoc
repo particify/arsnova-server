@@ -61,6 +61,8 @@ Are kept out by TLS, terminated by the gateway or by a proxy in front of it.
 Without either, an installation serves plain HTTP.
 A compromised service::
 Can reach only what it shares a network with, see <<network-separation>>.
+Where the runtime restricts core4's outbound connections,
+core4 reaches only the external hosts allowed, see <<outbound-requests>>.
 Dependencies::
 Can change underneath a release, see <<dependencies>>.
 
@@ -167,6 +169,18 @@ Every target comes from the operator's configuration.
 
 A change which makes a service fetch a URL taken from API input has to restrict the target to what
 the configuration allows, so that the service cannot be made to request an arbitrary host.
+
+A runtime can restrict core4's connections to hosts outside the installation to the targets its
+configuration names, so that a compromised core4 cannot send data anywhere else.
+Such a restriction has to sit outside core4 and admit exact hostnames only,
+because any host which publishes content for anyone would be a way out,
+and name resolution must not leave the installation either.
+Every client in core4 which connects to such hosts honors the JVM's proxy properties,
+which is how a runtime routes them through such a restriction;
+mail and LDAP open a `CONNECT` tunnel through the proxy.
+The HTTP clients core4 builds itself take their settings from Spring Boot's shared
+`HttpClientSettings`.
+A new client has to do the same.
 
 [#framing]
 === Framing

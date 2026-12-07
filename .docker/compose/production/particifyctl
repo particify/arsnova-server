@@ -62,12 +62,27 @@ read_env() {
     | grep "^$1=" | tail -n 1 | cut -d = -f 2-
 }
 
-# core4 reaches the version 3 data only while it is migrating it.
+migrating=false
 case ",`read_env COMPOSE_PROFILES`," in
-  *,v3-migration,*)
-    COMPOSE_FILE_ARGS="$COMPOSE_FILE_ARGS -f $PROVIDED_DIR/production.v3-migration-core4.compose.yaml"
-    ;;
+  *,v3-migration,*) migrating=true ;;
 esac
+
+# The migration runs without the egress proxy, so that the version 3 services it reads need no
+# exception from it.
+egress=false
+if grep -qx v4 "$PROVIDED_DIR/config-list"; then
+  if [ -n "`read_env EGRESS_PROXY`" ] && ! $migrating; then
+    egress=true
+    COMPOSE_FILE_ARGS="$COMPOSE_FILE_ARGS -f $PROVIDED_DIR/production.egress.compose.yaml"
+  else
+    COMPOSE_FILE_ARGS="$COMPOSE_FILE_ARGS -f $PROVIDED_DIR/production.direct-egress-core4.compose.yaml"
+  fi
+fi
+
+# core4 reaches the version 3 data only while it is migrating it.
+if $migrating; then
+  COMPOSE_FILE_ARGS="$COMPOSE_FILE_ARGS -f $PROVIDED_DIR/production.v3-migration-core4.compose.yaml"
+fi
 
 # 32 random bytes as 43 characters, with + / = mapped away so the value needs no quoting wherever
 # it is read.
@@ -128,6 +143,177 @@ seed_core4_postgresql_password() {
   fi
 }
 
+EGRESS_HOST_PATTERN='[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?'
+
+# Checks EGRESS_PROXY and EGRESS_ALLOWED_HOSTS before anything is generated from them.
+check_egress_settings() {
+  case "`read_env EGRESS_PROXY`" in
+    report|enforce) ;;
+    *)
+      echo "ERROR: EGRESS_PROXY is neither report nor enforce." >&2
+      return 1
+      ;;
+  esac
+  # Exact names only: a pattern would admit hosts anyone can publish content on, each of them a
+  # way out for data.
+  for host in `read_env EGRESS_ALLOWED_HOSTS`; do
+    if ! echo "$host" | grep -Eqx "$EGRESS_HOST_PATTERN(:[0-9]+)?"; then
+      echo "ERROR: EGRESS_ALLOWED_HOSTS has \"$host\", which is not a hostname with an optional" >&2
+      echo "       port. Patterns are not supported." >&2
+      return 1
+    fi
+  done
+}
+
+# An entry without a port admits the default ports of both schemes: CONNECT names the port, a plain
+# HTTP request through the proxy does not.
+egress_authorities() {
+  for host in `read_env EGRESS_ALLOWED_HOSTS`; do
+    case "$host" in
+      *:*) echo "$host" ;;
+      *) echo "$host"; echo "$host:80"; echo "$host:443" ;;
+    esac
+  done
+}
+
+egress_policies() {
+  if [ -z "`egress_authorities`" ]; then
+    echo "$1policies: {}"
+    return
+  fi
+  echo "$1policies:"
+  echo "$1  allowlist:"
+  echo "$1    permissions:"
+  echo "$1      - or_rules:"
+  echo "$1          rules:"
+  for authority in `egress_authorities`; do
+    echo "$1            - header:"
+    echo "$1                name: \":authority\""
+    echo "$1                string_match: {exact: \"$authority\", ignore_case: true}"
+  done
+  echo "$1    principals:"
+  echo "$1      - any: true"
+}
+
+# report forwards everything and logs what enforce would refuse. Forwarding everything includes
+# requests addressed to the proxy itself, which it would keep forwarding to itself, so it refuses
+# those by the header it adds to each request it forwards.
+egress_rbac() {
+  if [ "`read_env EGRESS_PROXY`" = report ]; then
+    cat <<'EOF'
+                      rules:
+                        action: DENY
+                        policies:
+                          loop:
+                            permissions:
+                              - header: {name: x-egress-proxy, present_match: true}
+                            principals:
+                              - any: true
+                      shadow_rules:
+                        action: ALLOW
+EOF
+  else
+    echo "                      rules:"
+    echo "                        action: ALLOW"
+  fi
+  egress_policies "                        "
+}
+
+# Only report has a shadow result to log.
+egress_report_field() {
+  if [ "`read_env EGRESS_PROXY`" = report ]; then
+    printf '%s' ' report_only=%DYNAMIC_METADATA(envoy.filters.http.rbac:shadow_engine_result)%'
+  fi
+}
+
+write_egress_proxy_config() {
+  cat <<EOF
+# GENERATED - DO NOT EDIT - RUN $0 update-config TO UPDATE
+# Only core4 needs as many connections as a handful of identity providers and mail servers take.
+overload_manager:
+  resource_monitors:
+    - name: envoy.resource_monitors.global_downstream_max_connections
+      typed_config:
+        "@type": type.googleapis.com/envoy.extensions.resource_monitors.downstream_connections.v3.DownstreamConnectionsConfig
+        max_active_downstream_connections: 1000
+static_resources:
+  listeners:
+    - name: proxy
+      address: {socket_address: {address: 0.0.0.0, port_value: 3128}}
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: egress
+                access_log:
+                  - name: envoy.access_loggers.stdout
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+                      log_format: {text_format_source: {inline_string: "%REQ(:METHOD)% %REQ(:AUTHORITY)% %RESPONSE_CODE% %RESPONSE_CODE_DETAILS%`egress_report_field`\n"}}
+                http_protocol_options:
+                  allow_absolute_url: true
+                  # Apache HttpClient offers to upgrade a plain HTTP request to TLS, an upgrade the
+                  # proxy would otherwise refuse the whole request for.
+                  ignore_http_11_upgrade:
+                    - {prefix: TLS/, ignore_case: true}
+                upgrade_configs:
+                  - upgrade_type: CONNECT
+                route_config:
+                  virtual_hosts:
+                    - name: all
+                      domains: ["*"]
+                      routes:
+                        - match: {connect_matcher: {}}
+                          route:
+                            cluster: forward
+                            upgrade_configs:
+                              - upgrade_type: CONNECT
+                                connect_config: {}
+                        - match: {prefix: /}
+                          route: {cluster: forward}
+                          request_headers_to_add:
+                            - header: {key: x-egress-proxy, value: "1"}
+                http_filters:
+                  - name: envoy.filters.http.rbac
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+`egress_rbac`
+                  - name: envoy.filters.http.dynamic_forward_proxy
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig
+                      dns_cache_config: &dns_cache
+                        name: forward
+                        dns_lookup_family: V4_PREFERRED
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: forward
+      lb_policy: CLUSTER_PROVIDED
+      cluster_type:
+        name: envoy.clusters.dynamic_forward_proxy
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
+          dns_cache_config: *dns_cache
+EOF
+}
+
+# A subshell without pathname expansion: the lists are split into words, and a pattern among them
+# must reach the checks as written rather than as the files it happens to match.
+update_egress_proxy() (
+  set -f
+  check_egress_settings || return 1
+  write_egress_proxy_config > egress-proxy.yaml.new
+  if ! cmp -s egress-proxy.yaml.new egress-proxy.yaml; then
+    echo "Wrote egress-proxy.yaml. Restart egress-proxy: it reads the file only at startup."
+  fi
+  cat egress-proxy.yaml.new > egress-proxy.yaml
+  rm egress-proxy.yaml.new
+  # The proxy reads it as a user of its own.
+  chmod 644 egress-proxy.yaml
+)
+
 # Docker Compose passes the seccomp profile's content to the engine, as the Docker API expects,
 # which Podman's Docker-compatible API accepts only from 6.2.0 on: before, it reads the content as a
 # path, and every container with the profile fails to be created.
@@ -143,7 +329,178 @@ check_seccomp_support() {
   fi
 }
 
+# local.compose.yaml can take the proxy's place in core4's settings without meaning to: networks
+# naming uplink again give it the direct route back, and an environment of its own can replace
+# JDK_JAVA_OPTIONS.
+check_egress_applied() {
+  core4=`sed -n '/^  arsnova-server-core4:$/,/^  [^ ]/p' .compose.yaml`
+  if echo "$core4" | sed -n '/^    networks:$/,/^    [a-z_]*:/p' | grep -Eq '^ *(- )?uplink(:|$)'; then
+    echo "WARNING: core4 is on uplink, so it reaches other hosts past the egress"
+    echo "         proxy. local.compose.yaml probably lists its networks."
+  fi
+  if ! echo "$core4" | grep -q -- '-Dhttps.proxyHost=egress-proxy'; then
+    echo "WARNING: core4's JDK_JAVA_OPTIONS do not name the egress proxy, so core4 cannot reach"
+    echo "         other hosts. local.compose.yaml probably replaces them."
+  fi
+}
+
+# Earlier releases kept the settings in .env, a symlink, which local.env takes over. local.env, .env
+# and .compose.yaml all carry the secrets, so each is restricted before the first one is written to
+# it rather than after.
+init_local_env() {
+  if [ ! -f local.env ]; then
+    echo "# Custom environment configuration overrides" > local.env
+    if [ -L .env ]; then
+      cat .env >> local.env
+      rm .env
+    fi
+  fi
+  chmod 600 local.env
+}
+
+# Checks a value given as option against a pattern, or asks for it on the terminal until it matches.
+# Fails without a terminal, naming the option which provides the value.
+ask() {
+  local option=$1 value=$2 prompt=$3 pattern=$4 example=$5 given
+  [ -n "$value" ] && given=true || given=false
+  while true; do
+    if [ -z "$value" ]; then
+      if [ ! -t 0 ]; then
+        echo "ERROR: $option is required when there is no terminal to ask on." >&2
+        return 1
+      fi
+      read -r -p "$prompt, such as $example: " value || return 1
+      [ -n "$value" ] || continue
+    fi
+    if echo "$value" | grep -Eq "$pattern"; then
+      echo "$value"
+      return 0
+    fi
+    echo "ERROR: $value is not like $example." >&2
+    if $given; then
+      return 1
+    fi
+    value=""
+  done
+}
+
+# A double-quoted YAML scalar: only the backslash and the quote need escaping. $() rather than
+# backticks, which would consume the backslashes of the sed expression.
+yaml_string() {
+  printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"
+}
+
+# A yes or no as true or false; without a terminal or an answer, the default.
+confirm() {
+  local prompt=$1 default=$2 value
+  if [ ! -t 0 ]; then
+    echo $default
+    return 0
+  fi
+  while true; do
+    if $default; then
+      read -r -p "$prompt [Y/n]: " value || return 1
+    else
+      read -r -p "$prompt [y/N]: " value || return 1
+    fi
+    case $value in
+      "") echo $default; return 0 ;;
+      [Yy]|[Yy][Ee][Ss]) echo true; return 0 ;;
+      [Nn]|[Nn][Oo]) echo false; return 0 ;;
+    esac
+    echo "Answer y or n." >&2
+  done
+}
+
+# Asks for what a new installation needs and no default can stand in for: the address it is
+# reached at, and for local accounts, which rely on mail, the mail server and sender. It fills in
+# only what is missing, so running it again changes nothing.
+setup() {
+  local url="" mail_host="" sender_address="" local_accounts="" host mail_port=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --no-local-accounts) local_accounts=false; shift; continue ;;
+      --url) url=$2 ;;
+      --mail-host) mail_host=$2 ;;
+      --mail-sender-address) sender_address=$2 ;;
+      *) echo "ERROR: unknown option $1" >&2; return 1 ;;
+    esac
+    shift 2 || { echo "ERROR: $1 needs a value." >&2; return 1; }
+  done
+  init_local_env
+  local need_hostname=false need_jwt_domain=false need_core4_config=false
+  grep -q '^ARSNOVA_HOSTNAME=' local.env || need_hostname=true
+  [ -n "`read_env JWT_DOMAIN`" ] || need_jwt_domain=true
+  if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
+    need_core4_config=true
+  fi
+  if ! $need_hostname && ! $need_jwt_domain && ! $need_core4_config; then
+    echo "Nothing to set up: local.env and $CORE4_CONFIG_DIR/application.yaml are in place."
+    return 0
+  fi
+  url=`ask --url "$url" "Address the installation is reached at" \
+    '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' https://example.org` || return 1
+  url=${url%/}
+  host=`echo "$url" | sed -E 's%^https?://([A-Za-z0-9.-]+).*%\1%'`
+  if $need_core4_config; then
+    if [ -z "$local_accounts" ]; then
+      local_accounts=`confirm "Enable local accounts, which need a mail server?" true` || return 1
+    fi
+    # Without local accounts, mail is optional, but core4 refuses a host without a sender and the
+    # reverse.
+    if $local_accounts || [ -n "$mail_host$sender_address" ]; then
+      mail_host=`ask --mail-host "$mail_host" "Mail server" '^[A-Za-z0-9.-]+(:[0-9]+)?$' \
+        smtp.example.org:587` || return 1
+      case $mail_host in
+        *:*) mail_port=${mail_host##*:}; mail_host=${mail_host%:*} ;;
+      esac
+      sender_address=`ask --mail-sender-address "$sender_address" "Sender address of its mails" \
+        '^.+@.+$' noreply@example.org` || return 1
+    fi
+  fi
+  if $need_hostname; then
+    echo "ARSNOVA_HOSTNAME=$host" >> local.env
+    echo "Set ARSNOVA_HOSTNAME in local.env."
+  fi
+  # The issuer of every token the services issue: changing it later invalidates them all.
+  if $need_jwt_domain; then
+    echo "JWT_DOMAIN=$host" >> local.env
+    echo "Set JWT_DOMAIN in local.env."
+  fi
+  if $need_core4_config; then
+    mkdir -p "$CORE4_CONFIG_DIR"
+    {
+      if [ -n "$mail_host" ]; then
+        echo "mail:"
+        echo "  host: $(yaml_string "$mail_host")"
+        [ -z "$mail_port" ] || echo "  port: $mail_port"
+        echo "  sender-address: $(yaml_string "$sender_address")"
+      fi
+      if ! $local_accounts; then
+        echo "security:"
+        echo "  local-account:"
+        echo "    enabled: false"
+      fi
+      echo "service:"
+      echo "  root-url: $(yaml_string "$url")"
+    } > "$CORE4_CONFIG_DIR/application.yaml"
+    chmod 644 "$CORE4_CONFIG_DIR/application.yaml"
+    echo "Wrote $CORE4_CONFIG_DIR/application.yaml."
+    if [ -n "$mail_host" ]; then
+      echo "Add mail.username and mail.password there if the mail server requires a login."
+    fi
+    if ! $local_accounts; then
+      echo "Local accounts are disabled. Configure an SSO login, or no one can create rooms."
+    fi
+  fi
+}
+
 case $COMMAND in
+  setup)
+    shift 1
+    setup "$@" || exit $?
+    $0 update-config
+    ;;
   update|u)
     echo Updating Git repository...
     git pull
@@ -156,16 +513,7 @@ case $COMMAND in
     ;;
   update-config)
     echo Updating configuration for Docker Compose...
-    if [ ! -f local.env ]; then
-      echo "# Custom environment configuration overrides" > local.env
-      if [ -L .env ]; then
-        cat .env >> local.env
-        rm .env
-      fi
-    fi
-    # local.env, .env and .compose.yaml all carry the secrets, so each is restricted before the
-    # first one is written to it rather than after.
-    chmod 600 local.env
+    init_local_env
     # apisix.yaml inlines the TLS private keys and has to stay readable for the gateway's own user
     # inside its container, so it is the directory which keeps the host's other users out.
     if ! chmod 700 .; then
@@ -192,11 +540,18 @@ case $COMMAND in
     mkdir -p "$CORE_CONFIG_DIR" "$CORE4_CONFIG_DIR"
     check_config_readable "$CORE_CONFIG_DIR"
     check_config_readable "$CORE4_CONFIG_DIR"
+    # Without either, the services start but fail later: no login succeeds without a token issuer,
+    # and core4 exits at startup without its required settings.
+    if [ -z "`read_env JWT_DOMAIN`" ]; then
+      echo "ERROR: JWT_DOMAIN is not set. Run \"$0 setup\" to set it." >&2
+      exit 1
+    fi
     if grep -qx v4 "$PROVIDED_DIR/config-list" && [ ! -f "$CORE4_CONFIG_DIR/application.yaml" ]; then
-      echo "WARNING: $CORE4_CONFIG_DIR/application.yaml does not exist."
-      echo "         core4 requires service.root-url, and mail.host and mail.sender-address while"
-      echo "         local accounts are enabled, none of which an environment variable provides."
-      echo "         See docs/admin/upgrading-to-v4.adoc."
+      echo "ERROR: $CORE4_CONFIG_DIR/application.yaml does not exist." >&2
+      echo "       core4 requires service.root-url, and mail.host and mail.sender-address while" >&2
+      echo "       local accounts are enabled." >&2
+      echo "       Run \"$0 setup\" to create it." >&2
+      exit 1
     fi
     # LEGACY_POSTGRESQL_TAG is the only variable an image reference needs which no shipped env file
     # defines. Unset, it renders the legacy databases as the bare name postgres:, which Docker
@@ -231,6 +586,12 @@ case $COMMAND in
     if [ ! -f apisix.yaml ] || [ ! -f apisix-config.yaml ]; then
       $0 update-gateway
     fi
+    if $egress; then
+      update_egress_proxy || exit $?
+    elif [ -n "`read_env EGRESS_PROXY`" ] && $migrating; then
+      echo "NOTE: core4 reaches other hosts directly, without the egress proxy, while"
+      echo "      COMPOSE_PROFILES names v3-migration."
+    fi
     check_seccomp_support || exit 1
     echo "# GENERATED - DO NOT EDIT - RUN $0 $1 TO UPDATE" > .compose.yaml
     chmod 600 .compose.yaml
@@ -238,6 +599,10 @@ case $COMMAND in
       $COMPOSE_FILE_ARGS \
       -f local.compose.yaml \
       config >> .compose.yaml
+    # Nothing to check in a configuration Docker Compose has rejected.
+    if [ $? -eq 0 ] && $egress; then
+      check_egress_applied
+    fi
     if [ ! -f .version ]; then
       echo "$CONFIG_VERSION" > .version
     fi
@@ -604,6 +969,7 @@ $response_headers"
     ;;
   *)
     echo Usage:
+    echo "    $0 setup               Ask for the settings a new installation needs, then update-config"
     echo "    $0 update              Update Git repositories, Docker Compose configuration and Docker images"
     echo "    $0 update-config       Update the configuration for Docker Compose"
     echo "    $0 update-gateway      Generate the gateway configuration from ./tls and the environment"

@@ -5,6 +5,7 @@
 /apisix.yaml
 /core-config/
 /core4-config/
+/egress-proxy.yaml
 /local.compose.yaml
 /local.env
 /tls/
