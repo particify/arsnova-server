@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: arsnova
+      labels: ddl,user
+      context: default
+      comment: Index the creation time for counts and listings by it
+      changes:
+        - createIndex:
+            schemaName: user
+            tableName: user
+            column:
+              - name: created_at
