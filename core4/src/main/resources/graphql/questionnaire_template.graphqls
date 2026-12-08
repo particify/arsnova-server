@@ -67,6 +67,7 @@ type TemplateContentAttribution {
 }
 
 type TemplateLicense {
+  attributionRequired: Boolean!
   id: ID!
   name: String!
   url: String

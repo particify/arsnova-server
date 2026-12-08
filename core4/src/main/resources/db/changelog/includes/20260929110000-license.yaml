@@ -44,6 +44,12 @@ databaseChangeLog:
                   type: smallint
                   constraints:
                     nullable: false
+              - column:
+                  name: attribution_required
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
   # Seeded once, so that an operator's change to a licence survives a restart.
   # The CSV is part of this changeset's checksum and must not change:
   # a licence added later gets a changeset of its own.
