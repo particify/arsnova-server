@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: arsnova
       POSTGRES_USER: arsnova
       POSTGRES_PASSWORD: arsnova
+    # Parallel queries exchange their data in /dev/shm, which Docker and Podman limit to 64 MB.
+    shm_size: 1gb
     volumes:
       - core-postgresql-data:/var/lib/postgresql
   arsnova-server-core4:
