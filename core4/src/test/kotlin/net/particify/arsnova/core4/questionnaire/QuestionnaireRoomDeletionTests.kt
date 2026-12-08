@@ -13,6 +13,10 @@ import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
 import net.particify.arsnova.core4.questionnaire.event.AnswersDeletedEvent
+import net.particify.arsnova.core4.questionnaire.event.ContentCreatedEvent
+import net.particify.arsnova.core4.questionnaire.event.ContentsDeletedEvent
+import net.particify.arsnova.core4.questionnaire.event.QuestionnaireCreatedEvent
+import net.particify.arsnova.core4.questionnaire.event.QuestionnaireDeletedEvent
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePublishingServiceImpl
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireRepository
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireServiceImpl
@@ -71,6 +75,9 @@ class QuestionnaireRoomDeletionTests {
         user.id!!)
   }
 
+  private inline fun <reified T : Any> roomIdsOf(roomId: (T) -> UUID?): Set<UUID?> =
+      events.stream(T::class.java).toList().map(roomId).toSet()
+
   private fun createChoiceContent(questionnaireId: UUID): Content =
       contentService.create(
           questionnaireId,
@@ -111,6 +118,12 @@ class QuestionnaireRoomDeletionTests {
     roundIds.forEach { Assertions.assertTrue(answerRepository.findByRoundId(it).isEmpty()) }
     Assertions.assertEquals(
         2, events.stream(AnswersDeletedEvent::class.java).toList().sumOf { it.count })
+    listOf(
+            roomIdsOf<QuestionnaireCreatedEvent> { it.roomId },
+            roomIdsOf<ContentCreatedEvent> { it.roomId },
+            roomIdsOf<QuestionnaireDeletedEvent> { it.roomId },
+            roomIdsOf<ContentsDeletedEvent> { it.roomId })
+        .forEach { Assertions.assertEquals(setOf(roomId), it) }
     Assertions.assertFalse(questionnaireRepository.existsById(quiz.id!!))
     Assertions.assertFalse(roomService.existsById(roomId))
   }

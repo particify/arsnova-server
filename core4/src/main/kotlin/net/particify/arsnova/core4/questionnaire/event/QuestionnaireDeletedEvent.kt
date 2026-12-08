@@ -7,6 +7,9 @@ import java.util.UUID
 import net.particify.arsnova.core4.common.event.EntityDeletedEvent
 import org.jmolecules.event.annotation.DomainEvent
 
+/**
+ * [roomId] is the questionnaire's room, null for a room-less questionnaire such as a template's.
+ */
 @DomainEvent
-data class QuestionnaireDeletedEvent(override val id: UUID) :
+data class QuestionnaireDeletedEvent(override val id: UUID, val roomId: UUID?) :
     QuestionnaireEvent, EntityDeletedEvent<UUID>
