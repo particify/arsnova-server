@@ -11,6 +11,7 @@ import kotlin.ReplaceWith
 import net.particify.arsnova.core4.questionnaire.answer.AnswerRepository
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentRepository
+import net.particify.arsnova.core4.questionnaire.event.AnswersDeletedEvent
 import net.particify.arsnova.core4.questionnaire.event.RoundDeletedEvent
 import net.particify.arsnova.core4.questionnaire.exception.ContentNotFoundException
 import net.particify.arsnova.core4.questionnaire.exception.RoundsNotSupportedException
@@ -37,7 +38,8 @@ class RoundServiceImpl(
   fun deleteByContentId(contentId: UUID): Int {
     val rounds = roundRepository.findByContentIdOrderByRoundNo(contentId)
     rounds.forEach {
-      answerRepository.deleteByRoundId(it.id!!)
+      val answerCount = answerRepository.deleteByRoundId(it.id!!)
+      applicationEventPublisher.publishEvent(AnswersDeletedEvent(it.id!!, answerCount))
       roundRepository.deleteById(it.id!!)
       roundStatsEventPublisher.publishRoundDeleted(it.id!!)
     }

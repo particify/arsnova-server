@@ -12,6 +12,7 @@ import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
+import net.particify.arsnova.core4.questionnaire.event.AnswersDeletedEvent
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePublishingServiceImpl
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireRepository
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireServiceImpl
@@ -31,6 +32,8 @@ import org.springframework.context.annotation.Import
 import org.springframework.data.domain.ScrollPosition
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 
 private val USER_ID = UUID.fromString("9c778494-9b52-424d-8c7f-f4936629facb")
 
@@ -40,11 +43,13 @@ private const val EXTERNALIZATION_PROPERTY = "spring.modulith.events.externaliza
 @SpringBootTest(properties = [EXTERNALIZATION_PROPERTY])
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration::class)
+@RecordApplicationEvents
 class QuestionnaireRoomDeletionTests {
   @Autowired lateinit var answerRepository: AnswerRepository
   @Autowired lateinit var answerService: AnswerServiceImpl
   @Autowired lateinit var contentRepository: ContentRepository
   @Autowired lateinit var contentService: ContentServiceImpl
+  @Autowired lateinit var events: ApplicationEvents
   @Autowired lateinit var publishingService: QuestionnairePublishingServiceImpl
   @Autowired lateinit var questionnaireRepository: QuestionnaireRepository
   @Autowired lateinit var questionnaireService: QuestionnaireServiceImpl
@@ -104,6 +109,8 @@ class QuestionnaireRoomDeletionTests {
     Assertions.assertTrue(contentRepository.findAllById(contentIds).isEmpty())
     Assertions.assertTrue(roundRepository.findAllById(roundIds).isEmpty())
     roundIds.forEach { Assertions.assertTrue(answerRepository.findByRoundId(it).isEmpty()) }
+    Assertions.assertEquals(
+        2, events.stream(AnswersDeletedEvent::class.java).toList().sumOf { it.count })
     Assertions.assertFalse(questionnaireRepository.existsById(quiz.id!!))
     Assertions.assertFalse(roomService.existsById(roomId))
   }
