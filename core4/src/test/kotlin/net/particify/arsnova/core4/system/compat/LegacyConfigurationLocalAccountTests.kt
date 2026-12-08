@@ -4,6 +4,7 @@
 package net.particify.arsnova.core4.system.compat
 
 import net.particify.arsnova.core4.common.ServiceProperties
+import net.particify.arsnova.core4.onboarding.OnboardingService
 import net.particify.arsnova.core4.security.RoomCreationPolicy
 import net.particify.arsnova.core4.security.securityProperties
 import net.particify.arsnova.core4.system.config.UiProperties
@@ -15,6 +16,7 @@ import net.particify.arsnova.core4.user.sso.LdapProperties
 import net.particify.arsnova.core4.user.sso.OidcProperties
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito
 
 private const val LOCAL_PROVIDER_ID = "user-db"
 private const val REGISTRATION_DISABLED = "registrationDisabled"
@@ -63,6 +65,7 @@ class LegacyConfigurationLocalAccountTests {
               LdapProperties(),
               LocalAccountPolicy(localAccount),
               OidcProperties(),
+              Mockito.mock(OnboardingService::class.java),
               RoomCreationPolicy(securityProperties()),
               ExtendedSaml2RelyingPartyProperties(),
               securityProperties(),

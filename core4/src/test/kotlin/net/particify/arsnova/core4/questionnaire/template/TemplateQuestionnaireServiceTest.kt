@@ -23,6 +23,7 @@ import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnaireType
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.mockito.stubbing.Answer
 import org.springframework.data.domain.ScrollPosition
 import org.springframework.data.domain.Window
 
@@ -41,8 +42,10 @@ class TemplateQuestionnaireServiceTest {
   private val questionnaireService = Mockito.mock(QuestionnaireServiceImpl::class.java)
   private val contentService = Mockito.mock(ContentServiceImpl::class.java)
   private val contentRepository = Mockito.mock(ContentRepository::class.java)
+  private val templateRepository = Mockito.mock(TemplateRepository::class.java)
   private val templatingService =
-      TemplateQuestionnaireService(questionnaireService, contentService, contentRepository)
+      TemplateQuestionnaireService(
+          questionnaireService, contentService, contentRepository, templateRepository)
 
   init {
     Mockito.`when`(questionnaireService.save(Mockito.any(Questionnaire::class.java))).thenAnswer {
@@ -109,12 +112,10 @@ class TemplateQuestionnaireServiceTest {
     Assertions.assertEquals(TextContentFormatData(false), contents[1].formatData)
   }
 
-  /** Lets the mocked duplication behave like the real one as far as the contents list goes. */
+  /** Lets the mocked duplications behave like the real ones as far as the contents list goes. */
   private fun duplicateInto(copy: Questionnaire) {
-    Mockito.`when`(
-            questionnaireService.duplicate(
-                anyOf(Questionnaire::class.java), Mockito.any(), Mockito.anyString()))
-        .thenAnswer {
+    val answer =
+        Answer<Questionnaire> {
           val original = it.arguments[0] as Questionnaire
           copy.contents =
               original.contents
@@ -126,6 +127,13 @@ class TemplateQuestionnaireServiceTest {
           copy.name = it.arguments[2] as String
           copy
         }
+    Mockito.doAnswer(answer)
+        .`when`(questionnaireService)
+        .duplicate(anyOf(Questionnaire::class.java), Mockito.any(), Mockito.anyString())
+    Mockito.doAnswer(answer)
+        .`when`(questionnaireService)
+        .duplicateWithTypeDefaults(
+            anyOf(Questionnaire::class.java), anyOf(UUID::class.java), Mockito.anyString())
   }
 
   @Test
@@ -298,6 +306,7 @@ class TemplateQuestionnaireServiceTest {
 
     Assertions.assertSame(copy, templatingService.createRoomCopy(template, ROOM_ID, NAME))
 
+    Mockito.verify(questionnaireService).duplicateWithTypeDefaults(roomless, ROOM_ID, NAME)
     Assertions.assertEquals(ROOM_ID, copy.roomId)
     Assertions.assertEquals(template.id, copy.sourceTemplateId)
     Assertions.assertEquals(
@@ -318,7 +327,8 @@ class TemplateQuestionnaireServiceTest {
       templatingService.createRoomCopy(Template(id = roomless.id), ROOM_ID, NAME)
     }
     Mockito.verify(questionnaireService, Mockito.never())
-        .duplicate(anyOf(Questionnaire::class.java), Mockito.any(), Mockito.anyString())
+        .duplicateWithTypeDefaults(
+            anyOf(Questionnaire::class.java), anyOf(UUID::class.java), Mockito.anyString())
   }
 
   @Test

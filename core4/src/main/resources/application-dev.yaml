@@ -55,6 +55,15 @@ mail:
   port: 1025
   tls: none
 
+onboarding:
+  templates:
+    quiz:
+      de: 2f6fcfbd-e43b-4a26-9180-91c12dbb5d0c
+      en: 27c824dc-032e-4deb-b2c9-852c77b3ea82
+    survey:
+      de: 13373e29-bf06-4fb1-909f-aa6ec133f41f
+      en: 3de229f6-5fe9-4a1f-960e-8216b8acc2b9
+
 service:
   root-url: http://localhost:4200
 

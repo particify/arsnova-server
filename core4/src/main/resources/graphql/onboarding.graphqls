@@ -1,0 +1,16 @@
+extend type Mutation {
+  createOnboardingRoom(input: CreateOnboardingRoomInput!): Room!
+}
+
+enum OnboardingFeature {
+  LIVE_FEEDBACK
+  QNA
+  QUIZ
+  SURVEY
+}
+
+input CreateOnboardingRoomInput {
+  feature: OnboardingFeature!
+  language: String!
+  name: String!
+}

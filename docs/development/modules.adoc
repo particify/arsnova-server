@@ -42,6 +42,10 @@ so a module boundary is enforced by a test rather than by convention alone.
 |Question series: their contents, rounds and answers,
 and the templates of question series which users share and copy into their rooms, with their tags.
 
+|`onboarding`
+|The guided start: a room created for a feature to try first,
+filled with the starter template configured for that feature and language, if any.
+
 |`system`
 |Platform configuration (GraphQL, JPA auditing, RabbitMQ), the compatibility endpoints for v3 clients and the v3 migration.
 |===
@@ -53,6 +57,7 @@ The modules form this stack, from top to bottom:
 
 ----
 system
+onboarding
 qna, announcement, questionnaire
 room
 violationreport

@@ -1,2 +1,6 @@
 id,name,description,language,license_id,ai_generated,published,created_by
 221964c6-ce39-48c8-8bd7-566a7017fe33,Geography Quiz,"A short quiz about European capitals.",en,CC-BY-4.0,false,true,9c778494-9b52-424d-8c7f-f4936629facb
+3de229f6-5fe9-4a1f-960e-8216b8acc2b9,Getting to Know You,"A short survey to open a session.",en,CC0-1.0,false,true,9c778494-9b52-424d-8c7f-f4936629facb
+27c824dc-032e-4deb-b2c9-852c77b3ea82,Warm-up Quiz,"A short quiz to warm up a session.",en,CC0-1.0,false,true,9c778494-9b52-424d-8c7f-f4936629facb
+2f6fcfbd-e43b-4a26-9180-91c12dbb5d0c,Aufwärm-Quiz,"Ein kurzes Quiz zum Aufwärmen einer Veranstaltung.",de,CC0-1.0,false,true,9c778494-9b52-424d-8c7f-f4936629facb
+13373e29-bf06-4fb1-909f-aa6ec133f41f,Kennenlernen,"Eine kurze Umfrage zum Einstieg in eine Veranstaltung.",de,CC0-1.0,false,true,9c778494-9b52-424d-8c7f-f4936629facb

@@ -43,6 +43,10 @@ class RoomServiceImpl(
   }
 
   @Transactional
+  override fun createRoom(name: String, ownerId: UUID): Room =
+      create(Room(shortId = generateShortId(), name = name), ownerId)
+
+  @Transactional
   fun create(room: Room, userId: UUID, isDuplication: Boolean = false): Room {
     val membership =
         Membership(

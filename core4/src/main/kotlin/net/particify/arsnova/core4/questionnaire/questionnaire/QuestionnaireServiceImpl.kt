@@ -44,20 +44,15 @@ class QuestionnaireServiceImpl(
     if (questionnaireRepository.findByRoomIdAndName(roomId, name) != null) {
       throw QuestionnaireWithNameAlreadyExistsException()
     }
-    val publishingMode =
-        if (type == QuestionnaireType.QUIZ) QuestionnairePublishingMode.LIVE
-        else QuestionnairePublishingMode.ALL
     val questionnaire =
-        Questionnaire(roomId = roomId, name = name, type = type, publishingMode = publishingMode)
-    if (type != QuestionnaireType.FLASHCARDS) {
-      questionnaire.statisticsPublished = true
-      if (type != QuestionnaireType.SURVEY) {
-        questionnaire.correctOptionsPublished = true
-        if (type == QuestionnaireType.QUIZ) {
-          questionnaire.leaderboardEnabled = true
-        }
-      }
-    }
+        Questionnaire(
+            roomId = roomId,
+            name = name,
+            type = type,
+            publishingMode = type.defaultPublishingMode,
+            statisticsPublished = type.defaultStatisticsPublished,
+            correctOptionsPublished = type.defaultCorrectOptionsPublished,
+            leaderboardEnabled = type.defaultLeaderboardEnabled)
     val persistedQuestionnaire = questionnaireRepository.save(questionnaire)
     applicationEventPublisher.publishEvent(QuestionnaireCreatedEvent(persistedQuestionnaire.id!!))
     questionnaireEventPublisher.publishQuestionnairesChanged(persistedQuestionnaire)
@@ -183,21 +178,54 @@ class QuestionnaireServiceImpl(
    * room-less copy of a template, which is never published.
    */
   @Transactional
-  fun duplicate(original: Questionnaire, roomId: UUID?, name: String?): Questionnaire {
-    val copy =
-        questionnaireRepository.save(
-            Questionnaire(
-                roomId = roomId,
-                name = name,
-                type = original.type,
-                published = roomId != null && original.published,
-                publishingMode = original.publishingMode,
-                statisticsPublished = original.statisticsPublished,
-                correctOptionsPublished = original.correctOptionsPublished,
-                leaderboardEnabled = original.leaderboardEnabled,
-                sourceTemplateId = original.sourceTemplateId))
+  fun duplicate(original: Questionnaire, roomId: UUID?, name: String?): Questionnaire =
+      persistCopy(original, roomId, name) {}
+
+  /**
+   * Like [duplicate], but the copy starts with the settings of a new questionnaire of its type
+   * (publishing mode, published statistics and correct options, leaderboard) instead of those of
+   * [original].
+   */
+  @Transactional
+  fun duplicateWithTypeDefaults(
+      original: Questionnaire,
+      roomId: UUID,
+      name: String
+  ): Questionnaire =
+      persistCopy(original, roomId, name) {
+        original.type?.let {
+          publishingMode = it.defaultPublishingMode
+          statisticsPublished = it.defaultStatisticsPublished
+          correctOptionsPublished = it.defaultCorrectOptionsPublished
+          leaderboardEnabled = it.defaultLeaderboardEnabled
+        }
+      }
+
+  /**
+   * [adjustSettings] runs before the contents are copied, because each content's new round starts
+   * open or closed according to the copy's publishing mode.
+   */
+  private fun persistCopy(
+      original: Questionnaire,
+      roomId: UUID?,
+      name: String?,
+      adjustSettings: Questionnaire.() -> Unit
+  ): Questionnaire {
+    val unsaved =
+        Questionnaire(
+            roomId = roomId,
+            name = name,
+            type = original.type,
+            published = roomId != null && original.published,
+            publishingMode = original.publishingMode,
+            statisticsPublished = original.statisticsPublished,
+            correctOptionsPublished = original.correctOptionsPublished,
+            leaderboardEnabled = original.leaderboardEnabled,
+            sourceTemplateId = original.sourceTemplateId)
+    unsaved.adjustSettings()
+    val copy = questionnaireRepository.save(unsaved)
     original.contents.toList().forEach { contentServiceImpl.duplicate(it, copy) }
-    copy.publishedUpToContent = copiedPublishedUpToContent(original, copy)
+    copy.publishedUpToContent = copiedPublishedUpToContent(copy)
     val persisted = questionnaireRepository.save(copy)
     applicationEventPublisher.publishEvent(
         QuestionnaireDuplicatedEvent(checkNotNull(original.id), checkNotNull(persisted.id)))
@@ -209,8 +237,8 @@ class QuestionnaireServiceImpl(
    * A copy starts over at its first content, as after resetting its results, because how far a
    * series was released belongs to its presentation rather than its settings.
    */
-  private fun copiedPublishedUpToContent(original: Questionnaire, copy: Questionnaire): Content? =
-      if (original.publishingMode == QuestionnairePublishingMode.ALL) null
+  private fun copiedPublishedUpToContent(copy: Questionnaire): Content? =
+      if (copy.publishingMode == QuestionnairePublishingMode.ALL) null
       else copy.contents.firstOrNull()
 
   @Transactional
