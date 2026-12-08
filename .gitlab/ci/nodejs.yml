@@ -1,7 +1,7 @@
 variables:
   BUILD_DIR: lib
   # renovate: datasource=npm depName=corepack
-  COREPACK_VERSION: 0.36.0
+  COREPACK_VERSION: 0.37.0
   YARN_CACHE_FOLDER: .yarn-cache
   YARN_ENABLE_GLOBAL_CACHE: "false"
 
