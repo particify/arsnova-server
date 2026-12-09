@@ -1,6 +1,6 @@
 services:
   postgresql-core4:
-    image: pgautoupgrade/pgautoupgrade:18-alpine@sha256:e9fe56a733bec855f189e2c4bbba530a7fe7524b5267ce7c7eec53562198a638
+    image: pgautoupgrade/pgautoupgrade:18-alpine@sha256:7ce2bce9d3361febd8242de78c3cc6bf2c5051b74f05a46e714c699815f692f1
   arsnova-server-core4:
     image: devcontainer-arsnova-server-core4:$CORE4_TAG
     init: true
