@@ -14,6 +14,9 @@ import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
 import net.particify.arsnova.core4.questionnaire.content.ShortAnswerContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.WordcloudContentFormatData
+import net.particify.arsnova.core4.questionnaire.event.ContentDeletedEvent
+import net.particify.arsnova.core4.questionnaire.event.ContentsDeletedEvent
+import net.particify.arsnova.core4.questionnaire.event.QuestionnaireDeletedEvent
 import net.particify.arsnova.core4.questionnaire.exception.RoomlessQuestionnaireException
 import net.particify.arsnova.core4.questionnaire.questionnaire.Questionnaire
 import net.particify.arsnova.core4.questionnaire.questionnaire.QuestionnairePublishingMode
@@ -30,6 +33,8 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.AuditorAware
+import org.springframework.data.domain.ScrollPosition
+import org.springframework.data.domain.Window
 import org.springframework.security.access.PermissionEvaluator
 
 class RoomlessQuestionnaireTest {
@@ -185,5 +190,34 @@ class RoomlessQuestionnaireTest {
       answerService.createAnswer(round.id!!, ChoiceAnswerFormatData(listOf(0)))
     }
     Mockito.verify(answerRepository, Mockito.never()).save(Mockito.any())
+  }
+
+  @Test
+  fun shouldPublishTheRoomOfDeletedQuestionnairesAndContents() {
+    val roomQuestionnaire = Questionnaire(id = UUID.randomUUID(), roomId = UUID.randomUUID())
+    listOf(roomless, roomQuestionnaire).forEach { questionnaire ->
+      val id = questionnaire.id!!
+      val content =
+          Content(
+              id = UUID.randomUUID(),
+              questionnaire = questionnaire,
+              formatData = WordcloudContentFormatData())
+      questionnaire.contents.add(content)
+      Mockito.`when`(questionnaireRepository.findById(id)).thenReturn(Optional.of(questionnaire))
+      Mockito.`when`(contentRepository.findById(content.id!!)).thenReturn(Optional.of(content))
+      Mockito.`when`(
+              contentRepository.findByQuestionnaireIdOrderByPosition(id, ScrollPosition.offset()))
+          .thenReturn(Window.from(emptyList()) { ScrollPosition.offset() })
+
+      contentService.delete(content.id!!)
+      questionnaireService.delete(id)
+      contentService.deleteByQuestionnaireId(id)
+
+      Mockito.verify(eventPublisher)
+          .publishEvent(ContentDeletedEvent(content.id!!, questionnaire.roomId))
+      Mockito.verify(eventPublisher)
+          .publishEvent(QuestionnaireDeletedEvent(id, questionnaire.roomId))
+      Mockito.verify(eventPublisher).publishEvent(ContentsDeletedEvent(id, 0, questionnaire.roomId))
+    }
   }
 }

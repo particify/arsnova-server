@@ -54,7 +54,8 @@ class QuestionnaireServiceImpl(
             correctOptionsPublished = type.defaultCorrectOptionsPublished,
             leaderboardEnabled = type.defaultLeaderboardEnabled)
     val persistedQuestionnaire = questionnaireRepository.save(questionnaire)
-    applicationEventPublisher.publishEvent(QuestionnaireCreatedEvent(persistedQuestionnaire.id!!))
+    applicationEventPublisher.publishEvent(
+        QuestionnaireCreatedEvent(persistedQuestionnaire.id!!, roomId))
     questionnaireEventPublisher.publishQuestionnairesChanged(persistedQuestionnaire)
     return persistedQuestionnaire
   }
@@ -140,7 +141,7 @@ class QuestionnaireServiceImpl(
     // Its contents and rounds are deleted first, so it must not keep referencing them.
     questionnaire?.activeRound = null
     questionnaire?.publishedUpToContent = null
-    applicationEventPublisher.publishEvent(QuestionnaireDeletedEvent(id))
+    applicationEventPublisher.publishEvent(QuestionnaireDeletedEvent(id, questionnaire?.roomId))
     questionnaireRepository.deleteById(id)
     questionnaire?.let { questionnaireEventPublisher.publishQuestionnairesChanged(it) }
     return id
@@ -228,7 +229,8 @@ class QuestionnaireServiceImpl(
     copy.publishedUpToContent = copiedPublishedUpToContent(copy)
     val persisted = questionnaireRepository.save(copy)
     applicationEventPublisher.publishEvent(
-        QuestionnaireDuplicatedEvent(checkNotNull(original.id), checkNotNull(persisted.id)))
+        QuestionnaireDuplicatedEvent(
+            checkNotNull(original.id), checkNotNull(persisted.id), persisted.roomId))
     questionnaireEventPublisher.publishQuestionnairesChanged(persisted)
     return persisted
   }

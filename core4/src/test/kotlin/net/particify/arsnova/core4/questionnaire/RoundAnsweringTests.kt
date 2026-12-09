@@ -20,6 +20,7 @@ import net.particify.arsnova.core4.questionnaire.content.ChoiceContentFormatData
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
 import net.particify.arsnova.core4.questionnaire.content.WordcloudContentFormatData
+import net.particify.arsnova.core4.questionnaire.event.AnswersDeletedEvent
 import net.particify.arsnova.core4.questionnaire.exception.AbstentionsNotAllowedException
 import net.particify.arsnova.core4.questionnaire.exception.AnswerAlreadyExistsException
 import net.particify.arsnova.core4.questionnaire.exception.RoundClosedException
@@ -46,6 +47,8 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.ScrollPosition
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 
 /** Accounts and rooms from the `dev` Liquibase fixtures. */
 private val USER_ID = UUID.fromString("9c778494-9b52-424d-8c7f-f4936629facb")
@@ -58,10 +61,12 @@ private const val DURATION = 30
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration::class)
+@RecordApplicationEvents
 class RoundAnsweringTests {
   @Autowired lateinit var answerRepository: AnswerRepository
   @Autowired lateinit var answerService: AnswerServiceImpl
   @Autowired lateinit var contentService: ContentServiceImpl
+  @Autowired lateinit var events: ApplicationEvents
   @Autowired lateinit var publishingService: QuestionnairePublishingServiceImpl
   @Autowired lateinit var questionnaireService: QuestionnaireServiceImpl
   @Autowired lateinit var roundQueryController: RoundQueryController
@@ -341,6 +346,25 @@ class RoundAnsweringTests {
     Assertions.assertTrue(answerRepository.findByRoundId(newRound.id!!).isEmpty())
     Assertions.assertNull(
         questionnaireService.findById(questionnaire.id!!).orElseThrow().activeRound)
+  }
+
+  @Test
+  fun shouldPublishDeletedAnswerCountPerRoundWhenDeletingAnswers() {
+    val questionnaire = createQuestionnaire(QuestionnaireType.QUIZ)
+    val content = createChoiceContent(questionnaire.id!!, DURATION)
+    val firstRound = startLiveContent(content.id!!)
+    answerService.createAnswer(firstRound.id!!, ChoiceAnswerFormatData(listOf(0)))
+    val secondRound = roundService.startNewRound(content.id!!)
+    answerService.createAnswer(secondRound.id!!, ChoiceAnswerFormatData(listOf(1)))
+    authenticate(PARTICIPANT_ID)
+    answerService.createAnswer(secondRound.id!!, ChoiceAnswerFormatData(listOf(0)))
+    authenticate(USER_ID)
+
+    answerService.deleteByContentId(content.id!!)
+
+    Assertions.assertEquals(
+        listOf(AnswersDeletedEvent(firstRound.id!!, 1), AnswersDeletedEvent(secondRound.id!!, 2)),
+        events.stream(AnswersDeletedEvent::class.java).toList())
   }
 
   @Test

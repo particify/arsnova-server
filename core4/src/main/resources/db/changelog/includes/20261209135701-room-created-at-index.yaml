@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: arsnova
+      labels: ddl,room
+      context: default
+      comment: Index the creation time for counts and listings by it
+      changes:
+        - createIndex:
+            schemaName: room
+            tableName: room
+            column:
+              - name: created_at

@@ -131,7 +131,7 @@ class ContentServiceImpl(
           contentRepository.save(content)
         }
     persistedContents.forEach {
-      applicationEventPublisher.publishEvent(ContentCreatedEvent(it.id!!))
+      applicationEventPublisher.publishEvent(ContentCreatedEvent(it.id!!, questionnaire.roomId))
     }
     publishRoomlessChanged(questionnaire)
     questionnaireEventPublisher.publishQuestionnairesChanged(questionnaire)
@@ -230,15 +230,17 @@ class ContentServiceImpl(
       contentRepository.save(content)
       roundService.deleteByContentId(content.id!!)
     }
-    applicationEventPublisher.publishEvent(ContentsDeletedEvent(questionnaireId, contents.size))
+    val roomId = questionnaireRepository.findByIdOrNull(questionnaireId)?.roomId
+    applicationEventPublisher.publishEvent(
+        ContentsDeletedEvent(questionnaireId, contents.size, roomId))
     return contentRepository.deleteByQuestionnaireId(questionnaireId)
   }
 
   @Transactional
   fun delete(id: UUID): UUID {
     val content = findByIdOrNull(id) ?: throw ContentNotFoundException(id)
-    applicationEventPublisher.publishEvent(ContentDeletedEvent(id))
     val questionnaire = content.questionnaire!!
+    applicationEventPublisher.publishEvent(ContentDeletedEvent(id, questionnaire.roomId))
     questionnaire.releaseReferencesTo(content)
     questionnaire.contents.remove(content)
     contentRepository.deleteById(id)
@@ -307,7 +309,7 @@ class ContentServiceImpl(
     persistedContent.activeRound = persistedRound
     persistedContent = contentRepository.save(persistedContent)
     applicationEventPublisher.publishEvent(
-        ContentDuplicatedEvent(content.id!!, persistedContent.id!!))
+        ContentDuplicatedEvent(content.id!!, persistedContent.id!!, questionnaire.roomId))
     publishRoomlessChanged(persistedQuestionnaire)
     questionnaireEventPublisher.publishQuestionnairesChanged(persistedQuestionnaire)
     return persistedContent

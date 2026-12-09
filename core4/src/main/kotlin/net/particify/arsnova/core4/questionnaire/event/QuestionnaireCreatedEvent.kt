@@ -8,5 +8,5 @@ import net.particify.arsnova.core4.common.event.EntityCreatedEvent
 import org.jmolecules.event.annotation.DomainEvent
 
 @DomainEvent
-data class QuestionnaireCreatedEvent(override val id: UUID) :
+data class QuestionnaireCreatedEvent(override val id: UUID, val roomId: UUID) :
     QuestionnaireEvent, EntityCreatedEvent<UUID>

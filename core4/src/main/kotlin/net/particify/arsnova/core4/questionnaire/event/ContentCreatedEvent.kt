@@ -7,5 +7,10 @@ import java.util.UUID
 import net.particify.arsnova.core4.common.event.EntityCreatedEvent
 import org.jmolecules.event.annotation.DomainEvent
 
+/**
+ * [roomId] is the room of the content's questionnaire, null for a room-less one such as a
+ * template's.
+ */
 @DomainEvent
-data class ContentCreatedEvent(override val id: UUID) : ContentEvent, EntityCreatedEvent<UUID>
+data class ContentCreatedEvent(override val id: UUID, val roomId: UUID?) :
+    ContentEvent, EntityCreatedEvent<UUID>
