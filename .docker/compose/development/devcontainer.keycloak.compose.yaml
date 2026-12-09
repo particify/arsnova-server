@@ -14,7 +14,7 @@ services:
     volumes:
       - $ROOT_DIR/.docker/keycloak/import:/opt/keycloak/data/import
   postgresql-keycloak:
-    image: pgautoupgrade/pgautoupgrade:18-alpine@sha256:7ce2bce9d3361febd8242de78c3cc6bf2c5051b74f05a46e714c699815f692f1
+    image: pgautoupgrade/pgautoupgrade:19-alpine@sha256:8ac47161109b2f8f397598020183bffb3d7401b327b69bcdc4c4a246b25fcac0
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
