@@ -23,7 +23,7 @@ dependency_cache:
   needs:
     - prepare_dependency_cache
   image:
-    name: quay.io/podman/stable:v5.8.9-immutable@sha256:0ccbc4e7f79f9c33e7fc959be59f714abbc0f4c9cffbe14f5bceff537a014738
+    name: quay.io/podman/stable:v6.2.1-immutable@sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
