@@ -6,6 +6,9 @@ package net.particify.arsnova.core4.room
 import java.util.Locale
 import java.util.UUID
 import net.particify.arsnova.core4.TestcontainersConfiguration
+import net.particify.arsnova.core4.onboarding.OnboardingFeature
+import net.particify.arsnova.core4.onboarding.internal.api.CreateOnboardingRoomInput
+import net.particify.arsnova.core4.onboarding.internal.api.OnboardingMutationController
 import net.particify.arsnova.core4.room.internal.api.CreateRoomInput
 import net.particify.arsnova.core4.room.internal.api.DuplicateRoomInput
 import net.particify.arsnova.core4.room.internal.api.RoomMutationController
@@ -47,6 +50,7 @@ private const val EXTERNALIZATION_PROPERTY = "spring.modulith.events.externaliza
  * annotations are evaluated against.
  */
 abstract class RoomCreationAuthorizationTestSupport {
+  @Autowired lateinit var onboardingMutationController: OnboardingMutationController
   @Autowired lateinit var roomMutationController: RoomMutationController
   @Autowired lateinit var userService: UserService
   @Autowired lateinit var jwtUtils: JwtUtils
@@ -65,6 +69,11 @@ abstract class RoomCreationAuthorizationTestSupport {
 
   protected fun createRoom(user: AuthenticatedUser): Room =
       roomMutationController.createRoom(CreateRoomInput("Created room"), user)
+
+  /** Q&A needs no template, so the outcome depends on the role alone. */
+  protected fun createOnboardingRoom(user: AuthenticatedUser): Room =
+      onboardingMutationController.createOnboardingRoom(
+          CreateOnboardingRoomInput(OnboardingFeature.QNA, "en", "First steps"), user)
 
   protected fun duplicateOwnedRoom(user: AuthenticatedUser): Room =
       roomMutationController.duplicateRoom(DuplicateRoomInput(OWNED_ROOM_ID, "Copy"), user)
@@ -104,6 +113,11 @@ class RoomCreationForAllAccountsTests : RoomCreationAuthorizationTestSupport() {
   }
 
   @Test
+  fun shouldAllowCreateOnboardingRoomForUnverifiedAccount() {
+    Assertions.assertNotNull(createOnboardingRoom(authenticateUnverifiedUser()))
+  }
+
+  @Test
   fun shouldAllowDuplicateDemoRoomForUnverifiedAccount() {
     Assertions.assertNotNull(duplicateDemoRoom(authenticateUnverifiedUser()))
   }
@@ -131,6 +145,12 @@ class RoomCreationForVerifiedAccountsTests : RoomCreationAuthorizationTestSuppor
   }
 
   @Test
+  fun shouldDenyCreateOnboardingRoomForUnverifiedAccount() {
+    val user = authenticateUnverifiedUser()
+    assertThrows<AccessDeniedException> { createOnboardingRoom(user) }
+  }
+
+  @Test
   fun shouldDenyDuplicateDemoRoomForUnverifiedAccount() {
     val user = authenticateUnverifiedUser()
     assertThrows<AccessDeniedException> { duplicateDemoRoom(user) }
@@ -139,6 +159,11 @@ class RoomCreationForVerifiedAccountsTests : RoomCreationAuthorizationTestSuppor
   @Test
   fun shouldAllowCreateRoomForVerifiedAccount() {
     Assertions.assertNotNull(createRoom(authenticateVerifiedUser()))
+  }
+
+  @Test
+  fun shouldAllowCreateOnboardingRoomForVerifiedAccount() {
+    Assertions.assertNotNull(createOnboardingRoom(authenticateVerifiedUser()))
   }
 
   @Test
@@ -161,6 +186,12 @@ class RoomCreationForNoAccountsTests : RoomCreationAuthorizationTestSupport() {
   fun shouldDenyCreateRoomForVerifiedAccount() {
     val user = authenticateVerifiedUser()
     assertThrows<AccessDeniedException> { createRoom(user) }
+  }
+
+  @Test
+  fun shouldDenyCreateOnboardingRoomForVerifiedAccount() {
+    val user = authenticateVerifiedUser()
+    assertThrows<AccessDeniedException> { createOnboardingRoom(user) }
   }
 
   @Test

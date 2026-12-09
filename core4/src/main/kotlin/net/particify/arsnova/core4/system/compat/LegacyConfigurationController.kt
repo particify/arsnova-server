@@ -4,6 +4,7 @@
 package net.particify.arsnova.core4.system.compat
 
 import net.particify.arsnova.core4.common.ServiceProperties
+import net.particify.arsnova.core4.onboarding.OnboardingService
 import net.particify.arsnova.core4.security.RoomCreationPolicy
 import net.particify.arsnova.core4.security.SecurityProperties
 import net.particify.arsnova.core4.system.compat.LegacyConfigurationController.LegacyConfiguration.LegacyAuthenticationProvider
@@ -14,6 +15,9 @@ import net.particify.arsnova.core4.user.sso.LdapProperties
 import net.particify.arsnova.core4.user.sso.OidcProperties
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
+
+/** UI setting the web client reads to offer the onboarding features a template exists for. */
+private const val ONBOARDING = "onboarding"
 
 /** UI setting the web client reads to hide its registration entry points. */
 private const val REGISTRATION_DISABLED = "registrationDisabled"
@@ -26,6 +30,7 @@ class LegacyConfigurationController(
     private val ldapProperties: LdapProperties,
     private val localAccountPolicy: LocalAccountPolicy,
     private val oidcProperties: OidcProperties,
+    private val onboardingService: OnboardingService,
     private val roomCreationPolicy: RoomCreationPolicy,
     private val saml2Properties: ExtendedSaml2RelyingPartyProperties,
     private val securityProperties: SecurityProperties,
@@ -101,7 +106,21 @@ class LegacyConfigurationController(
   }
 
   private fun buildUiSettings(): Map<String, Any> =
-      uiProperties.ui.plus(registrationSetting()).plus(rememberMeSetting())
+      uiProperties.ui
+          .plus(onboardingSetting())
+          .plus(registrationSetting())
+          .plus(rememberMeSetting())
+
+  /**
+   * The setting is absent while no template is configured, so that a client offers no onboarding,
+   * and a value an operator set wins.
+   */
+  private fun onboardingSetting(): Map<String, Any> {
+    if (ONBOARDING in uiProperties.ui) return mapOf()
+    val templateLanguages = onboardingService.findTemplateLanguages()
+    return if (templateLanguages.isEmpty()) mapOf()
+    else mapOf(ONBOARDING to mapOf("templateLanguages" to templateLanguages))
+  }
 
   /**
    * The setting is only ever added, never set to `false`: a deployment which disabled registration

@@ -19,9 +19,11 @@ import org.mockito.Mockito
 import org.springframework.context.ApplicationEventPublisher
 
 private val QUESTIONNAIRE_ID = UUID.randomUUID()
+private val ROOM_ID = UUID.randomUUID()
 
 class QuestionnaireServiceImplTest {
   private val questionnaireRepository = Mockito.mock(QuestionnaireRepository::class.java)
+  private val contentService = Mockito.mock(ContentServiceImpl::class.java)
   private val questionnaireService =
       QuestionnaireServiceImpl(
           questionnaireRepository,
@@ -29,7 +31,7 @@ class QuestionnaireServiceImplTest {
           Mockito.mock(ContentRepository::class.java),
           Mockito.mock(RoundServiceImpl::class.java),
           QuestionnaireEventPublisher(),
-          Mockito.mock(ContentServiceImpl::class.java))
+          contentService)
   private val first = Content(id = UUID.randomUUID(), activeRound = Round())
   private val second = Content(id = UUID.randomUUID(), activeRound = Round())
   private val third = Content(id = UUID.randomUUID(), activeRound = Round())
@@ -108,6 +110,104 @@ class QuestionnaireServiceImplTest {
       }
     }
     Mockito.verify(questionnaireRepository, Mockito.never()).save(Mockito.any())
+  }
+
+  /**
+   * A room's quiz without the settings its type starts with, whose copy records for each content
+   * whether it was copied into a live questionnaire, since that decides how its round starts.
+   */
+  private fun givenCopyableQuiz(copiedLive: MutableList<Boolean>): Questionnaire {
+    Mockito.`when`(questionnaireRepository.save(Mockito.any(Questionnaire::class.java)))
+        .thenAnswer { invocation ->
+          (invocation.arguments[0] as Questionnaire).also { it.id = it.id ?: UUID.randomUUID() }
+        }
+    // The elvis keeps Kotlin's null check off the matcher's placeholder.
+    Mockito.`when`(
+            contentService.duplicate(Mockito.any(Content::class.java) ?: first, Mockito.any()))
+        .thenAnswer {
+          val copy = it.arguments[1] as Questionnaire
+          copiedLive.add(copy.isLive())
+          Content(id = UUID.randomUUID()).also { content -> copy.contents.add(content) }
+        }
+    return Questionnaire(
+        id = QUESTIONNAIRE_ID,
+        roomId = ROOM_ID,
+        type = QuestionnaireType.QUIZ,
+        publishingMode = QuestionnairePublishingMode.ALL,
+        statisticsPublished = false,
+        correctOptionsPublished = false,
+        leaderboardEnabled = false,
+        contents = mutableListOf(first, second))
+  }
+
+  private fun settingsOf(questionnaire: Questionnaire) =
+      listOf(
+          questionnaire.publishingMode,
+          questionnaire.statisticsPublished,
+          questionnaire.correctOptionsPublished,
+          questionnaire.leaderboardEnabled)
+
+  @Test
+  fun shouldKeepTheOriginalsSettingsInACopy() {
+    val copiedLive = mutableListOf<Boolean>()
+    val copy = questionnaireService.duplicate(givenCopyableQuiz(copiedLive), ROOM_ID, "Copy")
+    Assertions.assertEquals(
+        listOf(QuestionnairePublishingMode.ALL, false, false, false), settingsOf(copy))
+    Assertions.assertNull(copy.publishedUpToContent)
+    Assertions.assertEquals(listOf(false, false), copiedLive)
+  }
+
+  @Test
+  fun shouldStartACopyWithTypeDefaultsWithItsTypesSettings() {
+    val copiedLive = mutableListOf<Boolean>()
+    val copy =
+        questionnaireService.duplicateWithTypeDefaults(
+            givenCopyableQuiz(copiedLive), ROOM_ID, "Copy")
+    Assertions.assertEquals(
+        listOf(QuestionnairePublishingMode.LIVE, true, true, true), settingsOf(copy))
+    Assertions.assertEquals(copy.contents.first(), copy.publishedUpToContent)
+    Assertions.assertEquals(listOf(true, true), copiedLive)
+  }
+
+  @Test
+  fun shouldReleaseAllContentsOfASurveyCopyWithTypeDefaults() {
+    val original = givenCopyableQuiz(mutableListOf())
+    original.type = QuestionnaireType.SURVEY
+    original.publishingMode = QuestionnairePublishingMode.LIVE
+    original.correctOptionsPublished = true
+    original.leaderboardEnabled = true
+    val copy = questionnaireService.duplicateWithTypeDefaults(original, ROOM_ID, "Copy")
+    Assertions.assertEquals(
+        listOf(QuestionnairePublishingMode.ALL, true, null, null), settingsOf(copy))
+    Assertions.assertNull(copy.publishedUpToContent)
+  }
+
+  /** A template copied into a room starts out as if it had been created there. */
+  @Test
+  fun shouldStartACopyWithTypeDefaultsWithTheSettingsOfANewQuestionnaire() {
+    // Stubbed once: stubbing again would call the earlier answer with placeholder arguments.
+    val original = givenCopyableQuiz(mutableListOf())
+    QuestionnaireType.entries.forEach { type ->
+      original.type = type
+      val created = questionnaireService.create(ROOM_ID, "New", type)
+      val copy = questionnaireService.duplicateWithTypeDefaults(original, ROOM_ID, "Copy")
+      Assertions.assertEquals(settingsOf(created), settingsOf(copy), type.name)
+    }
+  }
+
+  @Test
+  fun shouldCreateWithTheSettingsOfItsType() {
+    givenCopyableQuiz(mutableListOf())
+    Assertions.assertEquals(
+        mapOf(
+            QuestionnaireType.MIXED to listOf(QuestionnairePublishingMode.ALL, true, true, null),
+            QuestionnaireType.QUIZ to listOf(QuestionnairePublishingMode.LIVE, true, true, true),
+            QuestionnaireType.SURVEY to listOf(QuestionnairePublishingMode.ALL, true, null, null),
+            QuestionnaireType.FLASHCARDS to
+                listOf(QuestionnairePublishingMode.ALL, null, null, null)),
+        QuestionnaireType.entries.associateWith {
+          settingsOf(questionnaireService.create(ROOM_ID, "New", it))
+        })
   }
 
   @Test

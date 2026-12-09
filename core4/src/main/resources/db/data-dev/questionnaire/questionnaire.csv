@@ -1,3 +1,7 @@
 id,room_id,name,type,created_by
 57a9ed4b-d0a8-4e19-bd06-b38ba465e371,3f9cecb5-6dbf-45cc-b630-4af700d474b6,Mixed Questionnaire,MIXED,9c778494-9b52-424d-8c7f-f4936629facb
 221964c6-ce39-48c8-8bd7-566a7017fe33,NULL,Geography Quiz,QUIZ,9c778494-9b52-424d-8c7f-f4936629facb
+3de229f6-5fe9-4a1f-960e-8216b8acc2b9,NULL,Getting to Know You,SURVEY,9c778494-9b52-424d-8c7f-f4936629facb
+27c824dc-032e-4deb-b2c9-852c77b3ea82,NULL,Warm-up Quiz,QUIZ,9c778494-9b52-424d-8c7f-f4936629facb
+2f6fcfbd-e43b-4a26-9180-91c12dbb5d0c,NULL,Aufwärm-Quiz,QUIZ,9c778494-9b52-424d-8c7f-f4936629facb
+13373e29-bf06-4fb1-909f-aa6ec133f41f,NULL,Kennenlernen,SURVEY,9c778494-9b52-424d-8c7f-f4936629facb

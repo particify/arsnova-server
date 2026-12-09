@@ -26,6 +26,22 @@ enum class QuestionnaireType {
             SURVEY -> formatData.format in SURVEY_FORMATS && !formatData.hasCorrectAnswer()
           }
 
+  /** Whether a new questionnaire of this type starts with its correct options published. */
+  val defaultCorrectOptionsPublished: Boolean?
+    get() = if (this == FLASHCARDS || this == SURVEY) null else true
+
+  /** The leaderboard setting a new questionnaire of this type starts with. */
+  val defaultLeaderboardEnabled: Boolean?
+    get() = if (this == QUIZ) true else null
+
+  /** The publishing mode a new questionnaire of this type starts with. */
+  val defaultPublishingMode: QuestionnairePublishingMode
+    get() = if (this == QUIZ) QuestionnairePublishingMode.LIVE else QuestionnairePublishingMode.ALL
+
+  /** Whether a new questionnaire of this type starts with its statistics published. */
+  val defaultStatisticsPublished: Boolean?
+    get() = if (this == FLASHCARDS) null else true
+
   companion object {
     private val QUIZ_FORMATS = setOf("BINARY", "CHOICE", "NUMERIC", "SHORT_ANSWER", "SORT")
     private val SURVEY_FORMATS =

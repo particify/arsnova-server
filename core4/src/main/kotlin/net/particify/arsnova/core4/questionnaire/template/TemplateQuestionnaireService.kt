@@ -5,6 +5,7 @@ package net.particify.arsnova.core4.questionnaire.template
 
 import jakarta.transaction.Transactional
 import java.util.UUID
+import net.particify.arsnova.core4.questionnaire.TemplateRoomCopyService
 import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.content.ContentRepository
 import net.particify.arsnova.core4.questionnaire.content.ContentServiceImpl
@@ -30,7 +31,8 @@ class TemplateQuestionnaireService(
     private val questionnaireServiceImpl: QuestionnaireServiceImpl,
     private val contentServiceImpl: ContentServiceImpl,
     private val contentRepository: ContentRepository,
-) {
+    private val templateRepository: TemplateRepository,
+) : TemplateRoomCopyService {
 
   /** Copies a room's questionnaire into a new room-less one and returns the new one's id. */
   @Transactional
@@ -115,7 +117,8 @@ class TemplateQuestionnaireService(
 
   /**
    * Copies the template's room-less questionnaire into [roomId] as an unpublished questionnaire
-   * which records the template it came from.
+   * which records the template it came from. Its settings start as for a new questionnaire of the
+   * type rather than as the template's author had them.
    */
   @Transactional
   fun createRoomCopy(template: Template, roomId: UUID, name: String): Questionnaire {
@@ -123,7 +126,7 @@ class TemplateQuestionnaireService(
     if (questionnaireServiceImpl.findByRoomIdAndName(roomId, name) != null) {
       throw QuestionnaireWithNameAlreadyExistsException()
     }
-    val copy = questionnaireServiceImpl.duplicate(roomless, roomId, name)
+    val copy = questionnaireServiceImpl.duplicateWithTypeDefaults(roomless, roomId, name)
     copy.sourceTemplateId = template.id
     copy.contents.zip(roomless.contents).forEach { (copiedContent, templateContent) ->
       resetRuntimeState(copiedContent)
@@ -135,6 +138,15 @@ class TemplateQuestionnaireService(
     }
     return questionnaireServiceImpl.save(copy)
   }
+
+  @Transactional
+  override fun copyFirstPublishedTemplateToRoom(templateIds: List<UUID>, roomId: UUID): UUID? =
+      templateIds.firstNotNullOfOrNull(::findPublished)?.let {
+        createRoomCopy(it, roomId, it.name!!).id!!
+      }
+
+  private fun findPublished(templateId: UUID): Template? =
+      templateRepository.findByIdOrNull(templateId)?.takeIf { it.published }
 
   /**
    * The contents a room's questionnaire has from templates, with the provenance recorded when they
