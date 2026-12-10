@@ -37,6 +37,9 @@ stomp:
     - /exchange
     - /topic
     - /queue
+  subscription-limit:
+    per-destination: 10
+    per-session: 100
 security:
   jwt:
     secret: "secret"
