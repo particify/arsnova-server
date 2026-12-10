@@ -27,8 +27,6 @@ class WebSocketConfig(
     config
       .setApplicationDestinationPrefixes(webSocketProperties.messagingPrefix)
       .enableStompBrokerRelay(*webSocketProperties.stomp.destinationPrefix)
-      .setUserRegistryBroadcast(webSocketProperties.stomp.userRegistryBroadcast)
-      .setUserDestinationBroadcast(webSocketProperties.stomp.userDestinationBroadcast)
       .setRelayHost(webSocketProperties.stomp.relay.host)
       .setRelayPort(webSocketProperties.stomp.relay.port)
       .setClientLogin(webSocketProperties.stomp.relay.user)

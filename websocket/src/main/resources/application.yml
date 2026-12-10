@@ -37,8 +37,6 @@ stomp:
     - /exchange
     - /topic
     - /queue
-  user-registry-broadcast: /topic/log-user-registry
-  user-destination-broadcast: /queue/log-unresolved-user
 security:
   jwt:
     secret: "secret"

@@ -36,8 +36,6 @@ data class Relay(
 data class Stomp(
   val relay: Relay,
   val destinationPrefix: Array<String>,
-  val userRegistryBroadcast: String,
-  val userDestinationBroadcast: String,
 )
 
 data class Security(
