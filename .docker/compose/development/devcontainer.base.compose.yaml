@@ -3,9 +3,9 @@ services:
     ports:
       - 127.0.0.1:5984:5984
   postgresql-authz:
-    image: pgautoupgrade/pgautoupgrade:17-alpine@sha256:06a1c12508755227e8ea9f4a89ef2b89f1f7ff6793e2037cf7e9414d4870878c
+    image: pgautoupgrade/pgautoupgrade:17-alpine@sha256:d7701151c632aa62a9bd5144e2e384f5d3c11684664559db812dc668132e41ea
   postgresql-comments:
-    image: pgautoupgrade/pgautoupgrade:17-alpine@sha256:06a1c12508755227e8ea9f4a89ef2b89f1f7ff6793e2037cf7e9414d4870878c
+    image: pgautoupgrade/pgautoupgrade:17-alpine@sha256:d7701151c632aa62a9bd5144e2e384f5d3c11684664559db812dc668132e41ea
   rabbitmq:
     ports:
       - 15672:15672
