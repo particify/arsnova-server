@@ -1,9 +1,11 @@
 package net.particify.arsnova.websocket.config
 
 import net.particify.arsnova.websocket.adapter.AuthChannelInterceptorAdapter
+import net.particify.arsnova.websocket.adapter.SubscriptionLimitChannelInterceptor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.messaging.simp.config.ChannelRegistration
 import org.springframework.messaging.simp.config.MessageBrokerRegistry
@@ -27,8 +29,6 @@ class WebSocketConfig(
     config
       .setApplicationDestinationPrefixes(webSocketProperties.messagingPrefix)
       .enableStompBrokerRelay(*webSocketProperties.stomp.destinationPrefix)
-      .setUserRegistryBroadcast(webSocketProperties.stomp.userRegistryBroadcast)
-      .setUserDestinationBroadcast(webSocketProperties.stomp.userDestinationBroadcast)
       .setRelayHost(webSocketProperties.stomp.relay.host)
       .setRelayPort(webSocketProperties.stomp.relay.port)
       .setClientLogin(webSocketProperties.stomp.relay.user)
@@ -41,8 +41,12 @@ class WebSocketConfig(
   }
 
   override fun configureClientInboundChannel(registration: ChannelRegistration) {
-    registration.interceptors(authChannelInterceptorAdapter)
+    // Order matters: only SUBSCRIBEs accepted by the authentication interceptor may count.
+    registration.interceptors(authChannelInterceptorAdapter, subscriptionLimitChannelInterceptor())
   }
+
+  @Bean
+  fun subscriptionLimitChannelInterceptor() = SubscriptionLimitChannelInterceptor(webSocketProperties.stomp.subscriptionLimit)
 
   @Autowired
   fun disableWebSocketStatsLogging(webSocketMessageBrokerStats: WebSocketMessageBrokerStats) {

@@ -37,8 +37,9 @@ stomp:
     - /exchange
     - /topic
     - /queue
-  user-registry-broadcast: /topic/log-user-registry
-  user-destination-broadcast: /queue/log-unresolved-user
+  subscription-limit:
+    per-destination: 10
+    per-session: 100
 security:
   jwt:
     secret: "secret"
