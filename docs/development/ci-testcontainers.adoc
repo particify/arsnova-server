@@ -16,13 +16,19 @@ It routinely contains `cancelled by user` and `hangup by client` errors:
 Podman logs one whenever Testcontainers closes a wait or log stream early,
 and neither indicates a problem.
 
-Two defaults of nested rootless Podman are changed for Testcontainers to work:
+Three defaults of nested rootless Podman are changed for Testcontainers to work:
 
 Network mode::
 The `quay.io/podman/stable` base image runs every container in the host network namespace,
 which discards port mappings.
 Testcontainers waits for a published port that never appears, so the image switches the default
 back to `pasta` with a drop-in in `/etc/containers/containers.conf.d/`.
+
+Log driver::
+The base image logs to `journald`, which does not run in the job container,
+so container logs stay empty.
+Testcontainers waits for a log message to tell when PostgreSQL is ready and times out,
+so the same drop-in sets the log driver to `k8s-file`.
 
 Ryuk::
 Testcontainers starts its Ryuk cleanup container privileged by default.

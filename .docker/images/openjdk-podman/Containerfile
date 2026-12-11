@@ -2,7 +2,7 @@ FROM quay.io/podman/stable:v6.2.1-immutable@sha256:1e0371fee6f525d3cc961036a1b5b
 
 RUN \
   mkdir -p /etc/containers/containers.conf.d && \
-  printf '[containers]\nnetns="pasta"\n' > /etc/containers/containers.conf.d/50-netns-pasta.conf && \
+  printf '[containers]\nlog_driver="k8s-file"\nnetns="pasta"\n' > /etc/containers/containers.conf.d/50-ci.conf && \
   mkdir -p /home/podman/.config/containers && \
   printf '[storage]\ndriver = "overlay"\n\n[storage.options]\nadditionalimagestores = ["/var/lib/shared"]\n' \
     > /home/podman/.config/containers/storage.conf && \
