@@ -19,6 +19,7 @@ import net.particify.arsnova.core4.questionnaire.content.Content
 import net.particify.arsnova.core4.questionnaire.exception.RoomlessQuestionnaireException
 import net.particify.arsnova.core4.questionnaire.round.Round
 import org.hibernate.annotations.JdbcType
+import org.hibernate.annotations.OptimisticLock
 import org.hibernate.dialect.type.PostgreSQLEnumJdbcType
 
 @Entity
@@ -36,6 +37,7 @@ class Questionnaire(
     var correctOptionsPublished: Boolean? = null,
     var leaderboardEnabled: Boolean? = null,
     @OneToMany(mappedBy = "questionnaire", cascade = [CascadeType.ALL])
+    @OptimisticLock(excluded = false)
     @OrderColumn(name = "position")
     var contents: MutableList<Content> = mutableListOf(),
     @ManyToOne var publishedUpToContent: Content? = null,
