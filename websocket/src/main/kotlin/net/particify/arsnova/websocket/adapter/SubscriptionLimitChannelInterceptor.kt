@@ -10,16 +10,29 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor
 import org.springframework.messaging.support.ChannelInterceptor
 import org.springframework.messaging.support.MessageHeaderAccessor
 import org.springframework.web.socket.messaging.SessionDisconnectEvent
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Bounds the subscriptions a single STOMP session may hold. A SUBSCRIBE over a limit is dropped
  * instead of closing the session, so a client leaking subscriptions keeps its earlier ones.
+ * Leaking clients send such SUBSCRIBEs in bursts, so drops are logged at most once per interval.
  */
 class SubscriptionLimitChannelInterceptor(
   private val limit: SubscriptionLimit,
+  private val clock: Clock = Clock.systemUTC(),
 ) : ChannelInterceptor {
+  companion object {
+    private val DROP_LOG_INTERVAL = Duration.ofMinutes(1)
+  }
+
   private val logger = LoggerFactory.getLogger(SubscriptionLimitChannelInterceptor::class.java)
+  private val lastLoggedDrop = AtomicReference<Instant?>()
+  private val suppressedDrops = AtomicLong()
 
   // Session id -> (subscription id -> destination). The inner maps are only accessed inside
   // compute* calls, which are atomic per session.
@@ -64,10 +77,33 @@ class SubscriptionLimitChannelInterceptor(
       }
       current.ifEmpty { null }
     }
-    rejection?.let {
-      logger.info("Dropping SUBSCRIBE to {} ({}), session: {}", destination, it, sessionId)
-    }
+    rejection?.let { logDrop(destination, it, sessionId) }
     return rejection == null
+  }
+
+  private fun logDrop(
+    destination: String,
+    reason: String,
+    sessionId: String,
+  ) {
+    val now = clock.instant()
+    val last = lastLoggedDrop.get()
+    if ((last != null && now.isBefore(last + DROP_LOG_INTERVAL)) || !lastLoggedDrop.compareAndSet(last, now)) {
+      suppressedDrops.incrementAndGet()
+      return
+    }
+    val suppressed = suppressedDrops.getAndSet(0)
+    if (suppressed == 0L) {
+      logger.info("Dropping SUBSCRIBE to {} ({}), session: {}", destination, reason, sessionId)
+    } else {
+      logger.info(
+        "Dropping SUBSCRIBE to {} ({}), session: {}; {} more drops suppressed since the last message",
+        destination,
+        reason,
+        sessionId,
+        suppressed,
+      )
+    }
   }
 
   private fun findRejection(

@@ -1,10 +1,18 @@
 package net.particify.arsnova.websocket.adapter
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import io.mockk.every
 import io.mockk.mockk
 import net.particify.arsnova.websocket.config.SubscriptionLimit
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.messaging.Message
 import org.springframework.messaging.MessageChannel
 import org.springframework.messaging.simp.stomp.StompCommand
@@ -12,10 +20,27 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor
 import org.springframework.messaging.support.MessageBuilder
 import org.springframework.web.socket.CloseStatus
 import org.springframework.web.socket.messaging.SessionDisconnectEvent
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 
 class SubscriptionLimitChannelInterceptorTest {
   private val channel = mockk<MessageChannel>()
-  private val interceptor = SubscriptionLimitChannelInterceptor(SubscriptionLimit(perDestination = 2, perSession = 3))
+  private var now = Instant.parse("2026-01-01T00:00:00Z")
+  private val clock = mockk<Clock> { every { instant() } answers { now } }
+  private val interceptor =
+    SubscriptionLimitChannelInterceptor(SubscriptionLimit(perDestination = 2, perSession = 3), clock)
+  private val logger = LoggerFactory.getLogger(SubscriptionLimitChannelInterceptor::class.java) as Logger
+  private val logAppender = ListAppender<ILoggingEvent>().also { it.start() }
+
+  init {
+    logger.addAppender(logAppender)
+  }
+
+  @AfterEach
+  fun detachLogAppender() {
+    logger.detachAppender(logAppender)
+  }
 
   @Test
   fun shouldDropSubscribeOverDestinationLimit() {
@@ -71,6 +96,28 @@ class SubscriptionLimitChannelInterceptorTest {
     interceptor.handleSessionDisconnect(SessionDisconnectEvent(this, message, SESSION_ID, CloseStatus.NO_STATUS_CODE))
     fillSession()
   }
+
+  @Test
+  fun shouldThrottleDropLogAndReportSuppressedDrops() {
+    assertNotNull(subscribe("1", "/topic/a"))
+    assertNotNull(subscribe("2", "/topic/a"))
+    assertNull(subscribe("3", "/topic/a"))
+    assertNull(subscribe("4", "/topic/a"))
+    assertNull(subscribe("5", "/topic/a"))
+    assertEquals(1, infoMessages().size)
+
+    now += Duration.ofMinutes(1)
+    assertNull(subscribe("6", "/topic/a"))
+    val messages = infoMessages()
+    assertEquals(2, messages.size)
+    assertEquals(
+      "Dropping SUBSCRIBE to /topic/a (destination limit of 2 reached), session: session; " +
+        "2 more drops suppressed since the last message",
+      messages.last(),
+    )
+  }
+
+  private fun infoMessages() = logAppender.list.filter { it.level == Level.INFO }.map { it.formattedMessage }
 
   private fun fillSession() {
     assertNotNull(subscribe("1", "/topic/a"))
