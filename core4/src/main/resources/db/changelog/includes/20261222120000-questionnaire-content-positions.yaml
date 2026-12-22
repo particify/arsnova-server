@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: arsnova
+      labels: repair,questionnaire
+      context: default
+      comment: Renumber the content positions of each questionnaire without gaps, keeping their order
+      changes:
+        - sql: >-
+            UPDATE "questionnaire"."content" c
+            SET position = renumbered.position
+            FROM (
+              SELECT id, row_number() OVER (PARTITION BY questionnaire_id ORDER BY position, created_at, id) - 1 AS position
+              FROM "questionnaire"."content"
+            ) renumbered
+            WHERE c.id = renumbered.id AND c.position <> renumbered.position
