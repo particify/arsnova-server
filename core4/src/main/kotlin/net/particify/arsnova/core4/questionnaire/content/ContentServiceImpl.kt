@@ -21,6 +21,7 @@ import net.particify.arsnova.core4.questionnaire.questionnaire.api.Questionnaire
 import net.particify.arsnova.core4.questionnaire.round.Round
 import net.particify.arsnova.core4.questionnaire.round.RoundServiceImpl
 import net.particify.arsnova.core4.questionnaire.template.RoomlessQuestionnaireChangedEvent
+import org.hibernate.Hibernate
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.ScrollPosition
 import org.springframework.data.domain.Window
@@ -337,6 +338,8 @@ class ContentServiceImpl(
     }
     sourceQuestionnaire.releaseReferencesTo(content)
     sourceQuestionnaire.contents.remove(content)
+    // Added to an unloaded list, the content would be positioned after its own old position.
+    Hibernate.initialize(targetQuestionnaire.contents)
     targetQuestionnaire.contents.add(content)
     content.questionnaire = targetQuestionnaire
     targetQuestionnaire.releaseFirstContent(content)

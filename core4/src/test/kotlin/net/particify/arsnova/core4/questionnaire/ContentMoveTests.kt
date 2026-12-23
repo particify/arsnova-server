@@ -32,6 +32,7 @@ import org.springframework.data.domain.ScrollPosition
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.support.TransactionTemplate
 
 private val ROOM_ID = UUID.fromString("3f9cecb5-6dbf-45cc-b630-4af700d474b6")
 private val USER_ID = UUID.fromString("9c778494-9b52-424d-8c7f-f4936629facb")
@@ -46,6 +47,7 @@ class ContentMoveTests {
   @Autowired lateinit var questionnaireEventPublisher: QuestionnaireEventPublisher
   @Autowired lateinit var questionnaireService: QuestionnaireServiceImpl
   @Autowired lateinit var roundService: RoundServiceImpl
+  @Autowired lateinit var transactionTemplate: TransactionTemplate
   @Autowired lateinit var userService: UserService
 
   @BeforeEach
@@ -82,6 +84,31 @@ class ContentMoveTests {
 
   private fun roundOf(content: Content): Round =
       roundService.findByContentIdOrderByRoundNo(content.id!!).single()
+
+  /** The ids of the questionnaire's contents as its list holds them, missing ones as null. */
+  private fun listedContentIdsOf(questionnaire: Questionnaire): List<UUID?> =
+      transactionTemplate.execute {
+        val contents: List<Content?> = reload(questionnaire).contents
+        contents.map { it?.id }
+      }!!
+
+  private fun positionsOf(questionnaire: Questionnaire): List<Int?> =
+      contentService
+          .findByQuestionnaireIdOrderByPosition(questionnaire.id!!, ScrollPosition.offset())
+          .toList()
+          .map { it.position }
+
+  /** Moves the last of three contents into a live quiz holding one content. */
+  private fun moveLastContentIntoLiveQuiz(): Pair<Questionnaire, List<Content>> {
+    val source = createQuestionnaire(QuestionnaireType.SURVEY)
+    createContent(source, "First")
+    createContent(source, "Second")
+    val moved = createContent(source, "Moved")
+    val target = createQuestionnaire(QuestionnaireType.QUIZ)
+    val existing = createContent(target, "Existing")
+    contentService.moveContentToQuestionnaire(moved.id!!, target.id!!)
+    return target to listOf(existing, moved)
+  }
 
   @Test
   fun shouldMoveContentToTheEndOfTheTarget() {
@@ -175,5 +202,39 @@ class ContentMoveTests {
               it.get()
             }
     Assertions.assertTrue(updated.containsAll(listOf(source.id!!, target.id!!)))
+  }
+
+  @Test
+  fun shouldListTheContentMovedIntoAnEmptyQuestionnaireWithoutGaps() {
+    val source = createQuestionnaire(QuestionnaireType.SURVEY)
+    createContent(source, "First")
+    val moved = createContent(source, "Moved")
+    val target = createQuestionnaire(QuestionnaireType.SURVEY)
+    contentService.moveContentToQuestionnaire(moved.id!!, target.id!!)
+    Assertions.assertEquals(listOf(moved.id), listedContentIdsOf(target))
+  }
+
+  @Test
+  fun shouldChangePublishingModeAfterMovingAContentIntoALiveQuestionnaire() {
+    val (target, _) = moveLastContentIntoLiveQuiz()
+    Assertions.assertEquals(QuestionnairePublishingMode.LIVE, reload(target).publishingMode)
+    questionnaireService.update(
+        target.id!!, null, null, QuestionnairePublishingMode.UP_TO, null, null, null)
+    Assertions.assertEquals(QuestionnairePublishingMode.UP_TO, reload(target).publishingMode)
+  }
+
+  @Test
+  fun shouldMoveContentIntoAShorterQuestionnaireDirectlyAfterItsContents() {
+    val (target, contents) = moveLastContentIntoLiveQuiz()
+    Assertions.assertEquals(contents.map { it.id }, listedContentIdsOf(target))
+    Assertions.assertEquals(listOf(0, 1), positionsOf(target))
+  }
+
+  @Test
+  fun shouldReorderContentsAfterMovingAContentIn() {
+    val (target, contents) = moveLastContentIntoLiveQuiz()
+    val reversed = contents.reversed().map { it.id!! }
+    questionnaireService.updateContentOrder(target.id!!, reversed)
+    Assertions.assertEquals(reversed, listedContentIdsOf(target))
   }
 }
