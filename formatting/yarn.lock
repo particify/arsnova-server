@@ -1369,9 +1369,9 @@ __metadata:
   linkType: hard
 
 "hookified@npm:^3.0.4, hookified@npm:^3.1.0, hookified@npm:^3.3.0":
-  version: 3.3.0
-  resolution: "hookified@npm:3.3.0"
-  checksum: 10c0/2f638fa43201e03fee0cb514bd4bf0e8acbc44f5195578905290006f46310b6ddd5f3db814d35ca9a95038474f4e70803ab29dad4ee55fee6d49d3b18edfee75
+  version: 3.3.1
+  resolution: "hookified@npm:3.3.1"
+  checksum: 10c0/47d449a332b207b77736bb77cf2a343cc0c075196f975e8c31d564098dea08808cde37dc39e427364e5446cf5fc0bddec6707309ebf040e5cb401aeb972193f3
   languageName: node
   linkType: hard
 
@@ -1859,12 +1859,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.5":
-  version: 11.0.19
-  resolution: "minimatch@npm:11.0.19"
+  version: 11.0.21
+  resolution: "minimatch@npm:11.0.21"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.8"
     brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/1af3f2a65a4cf938ce5b27c93c7dbcdf9ad8725031486809b2313af0ec0c1ea50e3bae3f0b48b61b670eb9c1d5807975f8e6f86194a45f00d8eba6042fe9e76d
+  checksum: 10c0/c4a486fc942231a6d7e5de37449db38bcbe850a4a9479ac73485095a303163b0f59494f008e17e8b46bfaa823279add13a430f0f8ad6492def3f8e7e4a48126e
   languageName: node
   linkType: hard
 
