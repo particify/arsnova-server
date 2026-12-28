@@ -23,6 +23,6 @@
     "eslint-plugin-promise": "7.3.0"
   },
   "resolutions": {
-    "katex": "0.19.1"
+    "katex": "0.19.2"
   }
 }
