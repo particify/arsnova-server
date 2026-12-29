@@ -1728,14 +1728,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"katex@npm:0.19.2":
-  version: 0.19.2
-  resolution: "katex@npm:0.19.2"
+"katex@npm:0.19.3":
+  version: 0.19.3
+  resolution: "katex@npm:0.19.3"
   dependencies:
     commander: "npm:^15.0.0"
   bin:
     katex: cli.js
-  checksum: 10c0/6b5973bc97cc3936773bcb3051968279f7439635854c7aea23afd45039f08b48a00dc8d156e5c5dfddd6e4b545f1b1525073ff26e8896c674e3554dd33e1593a
+  checksum: 10c0/039dabef70185875f277656fecd1aaf3d451928ffb5d7aca75ba8e970542124e267f7e63d98b04017aaeba9fa2114de9a3586d5117ded4028076b5ff8e4be420
   languageName: node
   linkType: hard
 
