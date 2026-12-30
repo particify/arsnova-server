@@ -8,9 +8,9 @@ services:
       # one has to be the entrypoint's writable docker.ini rather than this read-only mount.
       - $ROOT_DIR/.docker/couchdb/custom.ini:/opt/couchdb/etc/local.d/10-custom.ini:ro
   postgresql-authz:
-    image: pgautoupgrade/pgautoupgrade:19-alpine@sha256:43ecc7ca56936a63386eee055894af8b6b74f4476fa31544443b34885aaddcfc
+    image: pgautoupgrade/pgautoupgrade:19-alpine@sha256:830a3a68b44ea68ed62cf4410a1dfee3f52e24367e57ca5cfe089a0dcfe5e3bf
   postgresql-comments:
-    image: pgautoupgrade/pgautoupgrade:19-alpine@sha256:43ecc7ca56936a63386eee055894af8b6b74f4476fa31544443b34885aaddcfc
+    image: pgautoupgrade/pgautoupgrade:19-alpine@sha256:830a3a68b44ea68ed62cf4410a1dfee3f52e24367e57ca5cfe089a0dcfe5e3bf
   rabbitmq:
     ports:
       - 15672:15672
