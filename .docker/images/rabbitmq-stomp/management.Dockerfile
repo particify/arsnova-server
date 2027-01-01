@@ -1,4 +1,4 @@
-FROM rabbitmq:4.4-management-alpine@sha256:6d46b6db6905068152b2930d3301ec7a8ab5ed4b287e2c8f57f23c86a338cd5a
+FROM rabbitmq:4.4-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794
 
 RUN rabbitmq-plugins enable --offline rabbitmq_stomp
 
